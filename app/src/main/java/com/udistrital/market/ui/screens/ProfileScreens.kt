@@ -1,0 +1,218 @@
+package com.udistrital.market.ui.screens
+
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.os.LocaleListCompat
+import com.udistrital.market.R
+import com.udistrital.market.data.ArticleRepository
+import com.udistrital.market.data.MockData
+import com.udistrital.market.model.Transaction
+import com.udistrital.market.model.TxStatus
+import com.udistrital.market.ui.components.*
+import com.udistrital.market.ui.theme.Gray
+import com.udistrital.market.ui.theme.Green
+import com.udistrital.market.ui.theme.GreenLight
+import com.udistrital.market.util.formatPrice
+import java.util.Locale
+
+@Composable
+fun ProfileScreen(
+    onArticle: (String) -> Unit,
+    onTransactions: () -> Unit,
+    onSettings: () -> Unit
+) {
+    val user = MockData.currentUser
+    val all by ArticleRepository.articles.collectAsState()
+    val favIds by ArticleRepository.favorites.collectAsState()
+    var tab by remember { mutableIntStateOf(0) }
+
+    val mine = all.filter { it.sellerName == user.name }
+    val favs = all.filter { it.id in favIds }
+    val shown = if (tab == 0) mine else favs
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize().background(Color.White),
+        contentPadding = PaddingValues(bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    IconButton(onClick = onTransactions) {
+                        Icon(Icons.Filled.ReceiptLong, stringResource(R.string.my_transactions), tint = Green)
+                    }
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Filled.Settings, stringResource(R.string.settings_title), tint = Gray)
+                    }
+                }
+                Avatar(user.name, 88.dp)
+                Spacer(Modifier.height(10.dp))
+                Text(user.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(user.faculty, color = Gray, fontSize = 13.sp)
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Stat(mine.size.toString(), stringResource(R.string.stat_active))
+                    Stat("12", stringResource(R.string.stat_sales))
+                    Stat("4.9", stringResource(R.string.stat_rating), star = true)
+                }
+                Spacer(Modifier.height(12.dp))
+                SegmentedControl(
+                    listOf(
+                        stringResource(R.string.my_posts) + " (${mine.size})",
+                        stringResource(R.string.favorites)
+                    ),
+                    tab, { tab = it }
+                )
+            }
+        }
+        if (shown.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(stringResource(R.string.no_favorites)) }
+        }
+        items(shown, key = { it.id }) { a ->
+            Box(Modifier.padding(horizontal = 8.dp)) { ArticleCard(a, { onArticle(a.id) }) }
+        }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, star: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (star) Icon(Icons.Filled.Star, null, tint = Color(0xFFF5B301), modifier = Modifier.size(16.dp))
+        }
+        Text(label, fontSize = 12.sp, color = Gray)
+    }
+}
+
+@Composable
+fun TransactionsScreen(onBack: () -> Unit) {
+    var tab by remember { mutableIntStateOf(0) }
+    val status = TxStatus.entries[tab]
+    val list = MockData.transactions.filter { it.status == status }
+
+    Column(Modifier.fillMaxSize()) {
+        AppTopBar(stringResource(R.string.transactions_title), onBack)
+        SegmentedControl(
+            listOf(
+                stringResource(R.string.tab_active),
+                stringResource(R.string.tab_sold),
+                stringResource(R.string.tab_bought)
+            ),
+            tab, { tab = it }, Modifier.padding(16.dp)
+        )
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (list.isEmpty()) item { EmptyState(stringResource(R.string.no_results)) }
+            items(list) { TransactionRow(it) }
+        }
+    }
+}
+
+@Composable
+private fun TransactionRow(t: Transaction) {
+    val (bg, fg) = when (t.status) {
+        TxStatus.ON_SALE -> GreenLight to Green
+        TxStatus.SOLD -> Color(0xFFFDE2E2) to Color(0xFFC62828)
+        TxStatus.BOUGHT -> Color(0xFFE0E9FF) to Color(0xFF1E40AF)
+    }
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ArticleImage(t.category, Modifier.size(48.dp).background(GreenLight, RoundedCornerShape(8.dp)))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                Text(formatPrice(t.price), fontSize = 13.sp)
+                Text(t.date, fontSize = 11.sp, color = Gray)
+            }
+            Tag(stringResource(t.status.label), bg, fg)
+        }
+    }
+}
+
+@Composable
+fun NotificationsScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        AppTopBar(stringResource(R.string.notifications_title), onBack)
+        LazyColumn {
+            items(MockData.notifications) { n ->
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(n.title, fontWeight = FontWeight.SemiBold)
+                    Text(n.body, color = Color(0xFF374151), fontSize = 14.sp)
+                    Text(n.time, color = Gray, fontSize = 11.sp)
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
+    val isSpanish = Locale.getDefault().language == "es"
+
+    fun setLanguage(tag: String) {
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+    }
+
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        AppTopBar(stringResource(R.string.settings_title), onBack)
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.language), fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            LanguageRow(stringResource(R.string.spanish), isSpanish) { setLanguage("es") }
+            LanguageRow(stringResource(R.string.english), !isSpanish) { setLanguage("en") }
+            Spacer(Modifier.height(24.dp))
+            OutlinedButton(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ExitToApp, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.logout))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = Green))
+        Text(label)
+    }
+}

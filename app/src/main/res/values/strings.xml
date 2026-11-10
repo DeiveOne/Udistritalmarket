@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UDistrital Market</string>
+    <string name="login_subtitle">Your university\'s marketplace</string>
+    <string name="email_label">Institutional email</string>
+    <string name="password_label">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="forgot_password">Forgot your password?</string>
+    <string name="no_account">Don\'t have an account?</string>
+    <string name="create_account">Create account</string>
+    <string name="error_fields">Please fill in all fields</string>
+    <string name="back">Back</string>
+
+    <string name="register_title">Create account</string>
+    <string name="full_name">Full name</string>
+    <string name="faculty">Faculty</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="have_account">Already have an account? Sign in</string>
+    <string name="passwords_mismatch">Passwords do not match</string>
+
+    <string name="recover_title">Recover password</string>
+    <string name="recover_info">Enter your institutional email and we will send you a link to reset your password.</string>
+    <string name="send_link">Send link</string>
+    <string name="link_sent">Link sent (demo)</string>
+
+    <string name="search_hint">Search books, calculators, lab coats…</string>
+    <string name="filter_all">All</string>
+    <string name="deal_sale">Sale</string>
+    <string name="deal_loan">Loan</string>
+    <string name="deal_exchange">Exchange</string>
+    <string name="recent">Recent items</string>
+    <string name="no_results">No results found</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_publish">Publish</string>
+    <string name="nav_messages">Messages</string>
+    <string name="nav_profile">Profile</string>
+
+    <string name="contact_seller">Contact seller</string>
+    <string name="description">Description</string>
+
+    <string name="publish_title">Publish item</string>
+    <string name="photos">Item photos</string>
+    <string name="add">Add</string>
+    <string name="listing_title">Listing title</string>
+    <string name="category">Category</string>
+    <string name="deal_type">Deal type</string>
+    <string name="price">Price (COP)</string>
+    <string name="subject">Subject (optional)</string>
+    <string name="publish_button">Publish item</string>
+    <string name="published_ok">Item published!</string>
+    <string name="fill_required">Please complete the title and price</string>
+    <string name="cat_books">Books</string>
+    <string name="cat_calculators">Calculators</string>
+    <string name="cat_lab">Lab accessories</string>
+    <string name="cat_electronics">Electronics</string>
+    <string name="cat_other">Other</string>
+
+    <string name="messages_title">Messages</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="type_message">Type a message…</string>
+
+    <string name="my_posts">My listings</string>
+    <string name="favorites">Favorites</string>
+    <string name="stat_active">Active</string>
+    <string name="stat_sales">Sales</string>
+    <string name="stat_rating">Rating</string>
+    <string name="no_favorites">You have no favorites yet</string>
+    <string name="my_transactions">My transactions</string>
+
+    <string name="transactions_title">My transactions</string>
+    <string name="tab_active">Active</string>
+    <string name="tab_sold">Sold</string>
+    <string name="tab_bought">Bought</string>
+    <string name="status_on_sale">On sale</string>
+    <string name="status_sold">Sold</string>
+    <string name="status_bought">Bought</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="language">Language</string>
+    <string name="spanish">Español</string>
+    <string name="english">English</string>
+    <string name="logout">Log out</string>
+</resources>

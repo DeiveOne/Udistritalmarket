@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UDistrital Market</string>
+    <string name="login_subtitle">El mercadito de tu universidad</string>
+    <string name="email_label">Correo institucional</string>
+    <string name="password_label">Contraseña</string>
+    <string name="sign_in">Iniciar sesión</string>
+    <string name="forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="no_account">¿No tienes cuenta?</string>
+    <string name="create_account">Crear cuenta</string>
+    <string name="error_fields">Completa todos los campos</string>
+    <string name="back">Atrás</string>
+
+    <string name="register_title">Crear cuenta</string>
+    <string name="full_name">Nombre completo</string>
+    <string name="faculty">Facultad</string>
+    <string name="confirm_password">Confirmar contraseña</string>
+    <string name="have_account">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="passwords_mismatch">Las contraseñas no coinciden</string>
+
+    <string name="recover_title">Recuperar contraseña</string>
+    <string name="recover_info">Ingresa tu correo institucional y te enviaremos un enlace para restablecer tu contraseña.</string>
+    <string name="send_link">Enviar enlace</string>
+    <string name="link_sent">Enlace enviado (demo)</string>
+
+    <string name="search_hint">Buscar libros, calculadoras, batas…</string>
+    <string name="filter_all">Todos</string>
+    <string name="deal_sale">Venta</string>
+    <string name="deal_loan">Préstamo</string>
+    <string name="deal_exchange">Intercambio</string>
+    <string name="recent">Novedades recientes</string>
+    <string name="no_results">No se encontraron resultados</string>
+
+    <string name="nav_home">Inicio</string>
+    <string name="nav_publish">Publicar</string>
+    <string name="nav_messages">Mensajes</string>
+    <string name="nav_profile">Perfil</string>
+
+    <string name="contact_seller">Contactar vendedor</string>
+    <string name="description">Descripción</string>
+
+    <string name="publish_title">Publicar artículo</string>
+    <string name="photos">Fotos del artículo</string>
+    <string name="add">Agregar</string>
+    <string name="listing_title">Título de la publicación</string>
+    <string name="category">Categoría</string>
+    <string name="deal_type">Tipo de trato</string>
+    <string name="price">Precio (COP)</string>
+    <string name="subject">Materia (opcional)</string>
+    <string name="publish_button">Publicar artículo</string>
+    <string name="published_ok">¡Artículo publicado!</string>
+    <string name="fill_required">Completa el título y el precio</string>
+    <string name="cat_books">Libros</string>
+    <string name="cat_calculators">Calculadoras</string>
+    <string name="cat_lab">Accesorios de laboratorio</string>
+    <string name="cat_electronics">Electrónica</string>
+    <string name="cat_other">Otros</string>
+
+    <string name="messages_title">Mensajes</string>
+    <string name="notifications_title">Notificaciones</string>
+    <string name="type_message">Escribe un mensaje…</string>
+
+    <string name="my_posts">Mis publicaciones</string>
+    <string name="favorites">Favoritos</string>
+    <string name="stat_active">Activas</string>
+    <string name="stat_sales">Ventas</string>
+    <string name="stat_rating">Calificación</string>
+    <string name="no_favorites">Aún no tienes favoritos</string>
+    <string name="my_transactions">Mis transacciones</string>
+
+    <string name="transactions_title">Mis transacciones</string>
+    <string name="tab_active">Activas</string>
+    <string name="tab_sold">Vendidas</string>
+    <string name="tab_bought">Compradas</string>
+    <string name="status_on_sale">En venta</string>
+    <string name="status_sold">Vendido</string>
+    <string name="status_bought">Comprado</string>
+
+    <string name="settings_title">Configuración</string>
+    <string name="language">Idioma</string>
+    <string name="spanish">Español</string>
+    <string name="english">English</string>
+    <string name="logout">Cerrar sesión</string>
+</resources>
