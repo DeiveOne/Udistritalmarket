@@ -13,7 +13,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.udistrital.market.R
+import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.ui.screens.*
 import com.udistrital.market.ui.theme.Green
 import com.udistrital.market.ui.theme.GreenLight
@@ -47,11 +48,22 @@ private fun NavHostController.goToTab(route: String) {
     }
 }
 
+private fun NavHostController.goHomeClearingAuth() {
+    navigate(Screen.Home.route) {
+        popUpTo(0) { inclusive = true }
+    }
+}
+
 @Composable
 fun AppNavHost() {
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val articleArg = listOf(navArgument("articleId") { type = NavType.StringType })
+
+    // Si ya hay sesión iniciada, la app abre directo en Home
+    val startRoute = remember {
+        if (ServiceLocator.auth.currentUser.value != null) Screen.Home.route else Screen.Login.route
+    }
 
     Scaffold(
         bottomBar = {
@@ -74,13 +86,11 @@ fun AppNavHost() {
             }
         }
     ) { padding ->
-        NavHost(nav, startDestination = Screen.Login.route, modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = startRoute, modifier = Modifier.padding(padding)) {
 
             composable(Screen.Login.route) {
                 LoginScreen(
-                    onLogin = {
-                        nav.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } }
-                    },
+                    onLogin = { nav.goHomeClearingAuth() },
                     onRegister = { nav.navigate(Screen.Register.route) },
                     onForgot = { nav.navigate(Screen.ForgotPassword.route) }
                 )
@@ -88,9 +98,7 @@ fun AppNavHost() {
             composable(Screen.Register.route) {
                 RegisterScreen(
                     onBack = { nav.popBackStack() },
-                    onDone = {
-                        nav.navigate(Screen.Home.route) { popUpTo(Screen.Login.route) { inclusive = true } }
-                    }
+                    onDone = { nav.goHomeClearingAuth() }
                 )
             }
             composable(Screen.ForgotPassword.route) {
@@ -139,6 +147,7 @@ fun AppNavHost() {
             composable(Screen.Settings.route) {
                 SettingsScreen(
                     onBack = { nav.popBackStack() },
+                    // El cierre de sesión en Firebase lo hace SettingsViewModel (Persona 3)
                     onLogout = {
                         nav.navigate(Screen.Login.route) { popUpTo(0) { inclusive = true } }
                     }

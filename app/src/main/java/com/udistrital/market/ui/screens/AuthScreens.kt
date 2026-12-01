@@ -1,6 +1,7 @@
 package com.udistrital.market.ui.screens
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -28,22 +30,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.udistrital.market.R
-import com.udistrital.market.data.MockData
 import com.udistrital.market.ui.components.AppTopBar
 import com.udistrital.market.ui.components.Dropdown
+import com.udistrital.market.ui.components.FormErrorText
+import com.udistrital.market.ui.components.SubmitButton
+import com.udistrital.market.ui.components.fieldError
 import com.udistrital.market.ui.theme.Gray
 import com.udistrital.market.ui.theme.Green
+import com.udistrital.market.viewmodel.ForgotPasswordViewModel
+import com.udistrital.market.viewmodel.FormValidators
 import com.udistrital.market.viewmodel.LoginViewModel
-
-private const val DOMAIN = "@udistrital.edu.co"
+import com.udistrital.market.viewmodel.RegisterViewModel
 
 @Composable
-private fun EmailField(value: String, onChange: (String) -> Unit) {
+private fun EmailField(value: String, onChange: (String) -> Unit, @StringRes error: Int?) {
     OutlinedTextField(
         value = value, onValueChange = onChange,
         label = { Text(stringResource(R.string.email_label)) },
         leadingIcon = { Icon(Icons.Filled.Email, null) },
-        suffix = { Text(DOMAIN, color = Green, fontSize = 13.sp) },
+        suffix = { if ('@' !in value) Text(FormValidators.DOMAIN, color = Green, fontSize = 13.sp) },
+        isError = error != null,
+        supportingText = fieldError(error),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         modifier = Modifier.fillMaxWidth()
@@ -51,7 +58,7 @@ private fun EmailField(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PasswordField(label: String, value: String, onChange: (String) -> Unit) {
+private fun PasswordField(label: String, value: String, onChange: (String) -> Unit, @StringRes error: Int?) {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value, onValueChange = onChange,
@@ -63,15 +70,12 @@ private fun PasswordField(label: String, value: String, onChange: (String) -> Un
             }
         },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        isError = error != null,
+        supportingText = fieldError(error),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth()
     )
-}
-
-@Composable
-private fun ErrorText(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
@@ -99,22 +103,18 @@ fun LoginScreen(
         Text(stringResource(R.string.login_subtitle), color = Gray, fontSize = 14.sp)
         Spacer(Modifier.height(32.dp))
 
-        EmailField(vm.email, vm::onEmailChange)
-        Spacer(Modifier.height(12.dp))
-        PasswordField(stringResource(R.string.password_label), vm.password, vm::onPasswordChange)
+        EmailField(vm.email, vm::onEmailChange, vm.emailError)
+        Spacer(Modifier.height(4.dp))
+        PasswordField(stringResource(R.string.password_label), vm.password, vm::onPasswordChange, vm.passwordError)
 
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             TextButton(onClick = onForgot) {
                 Text(stringResource(R.string.forgot_password), color = Green, fontSize = 13.sp)
             }
         }
-        if (vm.error) ErrorText(stringResource(R.string.error_fields))
+        vm.generalError?.let { FormErrorText(stringResource(it)) }
         Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { vm.submit(onLogin) },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(12.dp)
-        ) { Text(stringResource(R.string.sign_in), fontWeight = FontWeight.SemiBold) }
+        SubmitButton(stringResource(R.string.sign_in), vm.isLoading) { vm.submit(onLogin) }
 
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -126,46 +126,33 @@ fun LoginScreen(
     }
 }
 
+/** FORMULARIO 1: Registro de usuario. */
 @Composable
-fun RegisterScreen(onBack: () -> Unit, onDone: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var faculty by remember { mutableIntStateOf(0) }
-    var pass by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<Int?>(null) }
-
+fun RegisterScreen(
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    vm: RegisterViewModel = viewModel()
+) {
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.register_title), onBack)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedTextField(
-                value = name, onValueChange = { name = it; error = null },
+                value = vm.name, onValueChange = vm::onNameChange,
                 label = { Text(stringResource(R.string.full_name)) },
+                leadingIcon = { Icon(Icons.Filled.Person, null) },
+                isError = vm.nameError != null,
+                supportingText = fieldError(vm.nameError),
                 singleLine = true, modifier = Modifier.fillMaxWidth()
             )
-            EmailField(email) { email = it.trim(); error = null }
-            Dropdown(
-                stringResource(R.string.faculty), MockData.faculties, faculty,
-                { faculty = it }
-            )
-            PasswordField(stringResource(R.string.password_label), pass) { pass = it; error = null }
-            PasswordField(stringResource(R.string.confirm_password), confirm) { confirm = it; error = null }
-            error?.let { ErrorText(stringResource(it)) }
-            Button(
-                onClick = {
-                    error = when {
-                        name.isBlank() || email.isBlank() || pass.isBlank() -> R.string.error_fields
-                        pass != confirm -> R.string.passwords_mismatch
-                        else -> null
-                    }
-                    if (error == null) onDone() // luego: Firebase Authentication
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text(stringResource(R.string.create_account), fontWeight = FontWeight.SemiBold) }
+            EmailField(vm.email, vm::onEmailChange, vm.emailError)
+            Dropdown(stringResource(R.string.faculty), vm.faculties, vm.facultyIndex, vm::onFacultyChange)
+            PasswordField(stringResource(R.string.password_label), vm.password, vm::onPasswordChange, vm.passwordError)
+            PasswordField(stringResource(R.string.confirm_password), vm.confirm, vm::onConfirmChange, vm.confirmError)
+            vm.generalError?.let { FormErrorText(stringResource(it)) }
+            SubmitButton(stringResource(R.string.create_account), vm.isLoading) { vm.submit(onDone) }
             TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(stringResource(R.string.have_account), color = Green)
             }
@@ -174,25 +161,22 @@ fun RegisterScreen(onBack: () -> Unit, onDone: () -> Unit) {
 }
 
 @Composable
-fun ForgotPasswordScreen(onBack: () -> Unit) {
-    var email by remember { mutableStateOf("") }
+fun ForgotPasswordScreen(onBack: () -> Unit, vm: ForgotPasswordViewModel = viewModel()) {
     val context = LocalContext.current
-    val sent = stringResource(R.string.link_sent)
+    val sent = stringResource(R.string.reset_email_sent)
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.recover_title), onBack)
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.recover_info), color = Gray)
-            EmailField(email) { email = it.trim() }
-            Button(
-                onClick = {
-                    Toast.makeText(context, sent, Toast.LENGTH_SHORT).show()
+            EmailField(vm.email, vm::onEmailChange, vm.emailError)
+            vm.generalError?.let { FormErrorText(stringResource(it)) }
+            SubmitButton(stringResource(R.string.send_link), vm.isLoading) {
+                vm.submit {
+                    Toast.makeText(context, sent, Toast.LENGTH_LONG).show()
                     onBack()
-                },
-                enabled = email.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text(stringResource(R.string.send_link), fontWeight = FontWeight.SemiBold) }
+                }
+            }
         }
     }
 }
