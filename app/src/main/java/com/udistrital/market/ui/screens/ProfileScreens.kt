@@ -1,6 +1,5 @@
 package com.udistrital.market.ui.screens
 
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,10 +24,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.udistrital.market.R
-import com.udistrital.market.data.MockData
-import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.Transaction
 import com.udistrital.market.model.TxStatus
 import com.udistrital.market.ui.components.*
@@ -36,21 +33,23 @@ import com.udistrital.market.ui.theme.Gray
 import com.udistrital.market.ui.theme.Green
 import com.udistrital.market.ui.theme.GreenLight
 import com.udistrital.market.util.formatPrice
-import java.util.Locale
+import com.udistrital.market.viewmodel.AppLanguage
+import com.udistrital.market.viewmodel.NotificationsViewModel
+import com.udistrital.market.viewmodel.ProfileViewModel
+import com.udistrital.market.viewmodel.SettingsViewModel
+import com.udistrital.market.viewmodel.TransactionsViewModel
 
 @Composable
 fun ProfileScreen(
     onArticle: (String) -> Unit,
     onTransactions: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    vm: ProfileViewModel = viewModel()
 ) {
-    val user = MockData.currentUser
-    val all by ServiceLocator.articles.articles.collectAsState()
-    val favIds by ServiceLocator.articles.favorites.collectAsState()
+    val user by vm.user.collectAsState()
+    val mine by vm.myArticles.collectAsState()
+    val favs by vm.favoriteArticles.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
-
-    val mine = all.filter { it.sellerName == user.name }
-    val favs = all.filter { it.id in favIds }
     val shown = if (tab == 0) mine else favs
 
     LazyVerticalGrid(
@@ -111,10 +110,8 @@ private fun Stat(value: String, label: String, star: Boolean = false) {
 }
 
 @Composable
-fun TransactionsScreen(onBack: () -> Unit) {
-    var tab by remember { mutableIntStateOf(0) }
-    val status = TxStatus.entries[tab]
-    val list = MockData.transactions.filter { it.status == status }
+fun TransactionsScreen(onBack: () -> Unit, vm: TransactionsViewModel = viewModel()) {
+    val list = vm.transactions
 
     Column(Modifier.fillMaxSize()) {
         AppTopBar(stringResource(R.string.transactions_title), onBack)
@@ -124,7 +121,7 @@ fun TransactionsScreen(onBack: () -> Unit) {
                 stringResource(R.string.tab_sold),
                 stringResource(R.string.tab_bought)
             ),
-            tab, { tab = it }, Modifier.padding(16.dp)
+            vm.selectedTab, vm::onTabChange, Modifier.padding(16.dp)
         )
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -161,11 +158,16 @@ private fun TransactionRow(t: Transaction) {
 }
 
 @Composable
-fun NotificationsScreen(onBack: () -> Unit) {
+fun NotificationsScreen(onBack: () -> Unit, vm: NotificationsViewModel = viewModel()) {
+    val notifications by vm.notifications.collectAsState()
+
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.notifications_title), onBack)
+        if (notifications.isEmpty()) {
+            EmptyState(stringResource(R.string.no_notifications))
+        }
         LazyColumn {
-            items(MockData.notifications) { n ->
+            items(notifications) { n ->
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text(n.title, fontWeight = FontWeight.SemiBold)
                     Text(n.body, color = Color(0xFF374151), fontSize = 14.sp)
@@ -178,23 +180,31 @@ fun NotificationsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
-    val isSpanish = Locale.getDefault().language == "es"
-
-    fun setLanguage(tag: String) {
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
-    }
-
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onLogout: () -> Unit,
+    vm: SettingsViewModel = viewModel()
+) {
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.settings_title), onBack)
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.language), fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
-            LanguageRow(stringResource(R.string.spanish), isSpanish) { setLanguage("es") }
-            LanguageRow(stringResource(R.string.english), !isSpanish) { setLanguage("en") }
+            LanguageRow(stringResource(R.string.language_system), vm.language == AppLanguage.SYSTEM) {
+                vm.onLanguageChange(AppLanguage.SYSTEM)
+            }
+            LanguageRow(stringResource(R.string.spanish), vm.language == AppLanguage.SPANISH) {
+                vm.onLanguageChange(AppLanguage.SPANISH)
+            }
+            LanguageRow(stringResource(R.string.english), vm.language == AppLanguage.ENGLISH) {
+                vm.onLanguageChange(AppLanguage.ENGLISH)
+            }
             Spacer(Modifier.height(24.dp))
             OutlinedButton(
-                onClick = onLogout,
+                onClick = {
+                    vm.logout()
+                    onLogout()
+                },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
