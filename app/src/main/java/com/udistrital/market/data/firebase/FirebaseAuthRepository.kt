@@ -15,13 +15,15 @@ class FirebaseAuthRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : AuthRepository {
 
-    private val _currentUser = MutableStateFlow<User?>(null)
+    // Se inicializa con la sesión guardada para saber al instante si hay usuario
+    private val _currentUser = MutableStateFlow<User?>(
+        auth.currentUser?.let { User(it.displayName ?: it.email.orEmpty(), "") }
+    )
     override val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
     private var profileListener: ListenerRegistration? = null
 
     init {
-        // Se ejecuta al abrir la app y cada vez que alguien inicia o cierra sesión
         auth.addAuthStateListener { firebaseAuth ->
             profileListener?.remove()
             profileListener = null
@@ -31,9 +33,10 @@ class FirebaseAuthRepository(
                 _currentUser.value = null
                 return@addAuthStateListener
             }
-            _currentUser.value = User(fbUser.displayName ?: fbUser.email.orEmpty(), "")
+            if (_currentUser.value == null) {
+                _currentUser.value = User(fbUser.displayName ?: fbUser.email.orEmpty(), "")
+            }
 
-            // Perfil guardado en users/{uid}
             profileListener = db.collection(USERS).document(fbUser.uid)
                 .addSnapshotListener { snap, _ ->
                     if (snap != null && snap.exists()) {
@@ -85,7 +88,6 @@ class FirebaseAuthRepository(
         const val USERS = "users"
         private const val DOMAIN = "@udistrital.edu.co"
 
-        /** El campo de correo muestra "@udistrital.edu.co" como sufijo: si el usuario no lo escribe, se agrega. */
         fun normalizeEmail(email: String): String {
             val e = email.trim()
             return if ('@' in e) e else e + DOMAIN

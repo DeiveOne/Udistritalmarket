@@ -22,33 +22,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.udistrital.market.R
-import com.udistrital.market.data.MockData
 import com.udistrital.market.model.DealType
 import com.udistrital.market.model.ItemCategory
-import com.udistrital.market.ui.components.AppTopBar
-import com.udistrital.market.ui.components.Dropdown
-import com.udistrital.market.ui.components.SegmentedControl
-import com.udistrital.market.ui.theme.Gray
+import com.udistrital.market.model.ItemCondition
+import com.udistrital.market.ui.components.*
 import com.udistrital.market.ui.theme.Green
 import com.udistrital.market.ui.theme.GreenLight
 import com.udistrital.market.viewmodel.PublishViewModel
 
+/** FORMULARIO 2: Publicar artículo. */
 @Composable
 fun PublishScreen(onPublished: () -> Unit, vm: PublishViewModel = viewModel()) {
     val context = LocalContext.current
     val okMsg = stringResource(R.string.published_ok)
     val categories = ItemCategory.entries.map { stringResource(it.label) }
     val deals = DealType.entries.map { stringResource(it.label) }
+    val conditions = ItemCondition.entries.map { stringResource(it.label) }
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.publish_title))
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.photos), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Placeholder: la selección real de fotos se implementa en el siguiente avance.
                 Column(
                     Modifier.size(72.dp).background(GreenLight, RoundedCornerShape(12.dp)),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -63,55 +61,62 @@ fun PublishScreen(onPublished: () -> Unit, vm: PublishViewModel = viewModel()) {
             }
 
             OutlinedTextField(
-                value = vm.title, onValueChange = { vm.title = it; vm.error = false },
+                value = vm.title, onValueChange = vm::onTitleChange,
                 label = { Text(stringResource(R.string.listing_title)) },
+                isError = vm.titleError != null,
+                supportingText = fieldError(vm.titleError),
                 singleLine = true, modifier = Modifier.fillMaxWidth()
             )
-            Dropdown(stringResource(R.string.category), categories, vm.categoryIndex, { vm.categoryIndex = it })
+            Dropdown(stringResource(R.string.category), categories, vm.categoryIndex, vm::onCategoryChange)
 
             Text(stringResource(R.string.deal_type), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            SegmentedControl(deals, vm.dealType.ordinal, { vm.dealType = DealType.entries[it] })
+            SegmentedControl(deals, vm.dealType.ordinal, { vm.onDealTypeChange(DealType.entries[it]) })
 
-            if (vm.dealType == DealType.SALE || vm.dealType == DealType.LOAN) {
+            Text(stringResource(R.string.item_condition), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            SegmentedControl(conditions, vm.condition.ordinal, { vm.onConditionChange(ItemCondition.entries[it]) })
+
+            if (vm.needsPrice) {
                 OutlinedTextField(
-                    value = vm.price, onValueChange = { p -> vm.price = p.filter { it.isDigit() }; vm.error = false },
+                    value = vm.price, onValueChange = vm::onPriceChange,
                     label = { Text(stringResource(R.string.price)) },
                     prefix = { Text("$ ") },
+                    isError = vm.priceError != null,
+                    supportingText = fieldError(vm.priceError),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
             OutlinedTextField(
-                value = vm.description, onValueChange = { vm.description = it },
+                value = vm.description, onValueChange = vm::onDescriptionChange,
                 label = { Text(stringResource(R.string.description)) },
+                isError = vm.descriptionError != null,
+                supportingText = fieldError(vm.descriptionError),
                 minLines = 3, modifier = Modifier.fillMaxWidth()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Dropdown(
-                    stringResource(R.string.faculty), MockData.faculties, vm.facultyIndex,
-                    { vm.facultyIndex = it }, Modifier.weight(1f)
+                    stringResource(R.string.faculty), vm.faculties, vm.facultyIndex,
+                    vm::onFacultyChange, Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = vm.subject, onValueChange = { vm.subject = it },
+                    value = vm.subject, onValueChange = vm::onSubjectChange,
                     label = { Text(stringResource(R.string.subject)) },
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
             }
-            if (vm.error) {
-                Text(stringResource(R.string.fill_required), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-            }
+            vm.generalError?.let { FormErrorText(stringResource(it)) }
         }
         HorizontalDivider()
-        Button(
-            onClick = {
-                if (vm.publish()) {
-                    Toast.makeText(context, okMsg, Toast.LENGTH_SHORT).show()
-                    onPublished()
-                }
-            },
-            modifier = Modifier.fillMaxWidth().padding(12.dp).height(50.dp),
-            shape = RoundedCornerShape(12.dp)
-        ) { Text(stringResource(R.string.publish_button), fontWeight = FontWeight.SemiBold) }
+        SubmitButton(
+            text = stringResource(R.string.publish_button),
+            loading = vm.isLoading,
+            modifier = Modifier.padding(12.dp)
+        ) {
+            vm.publish(conditions[vm.condition.ordinal]) {
+                Toast.makeText(context, okMsg, Toast.LENGTH_SHORT).show()
+                onPublished()
+            }
+        }
     }
 }

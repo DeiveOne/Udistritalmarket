@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.udistrital.market.R
 import com.udistrital.market.data.ServiceLocator
 import kotlinx.coroutines.launch
 
@@ -13,26 +14,32 @@ class LoginViewModel : ViewModel() {
         private set
     var password by mutableStateOf("")
         private set
-    var error by mutableStateOf(false)
+
+    var emailError by mutableStateOf<Int?>(null)
+        private set
+    var passwordError by mutableStateOf<Int?>(null)
+        private set
+    var generalError by mutableStateOf<Int?>(null)
         private set
     var isLoading by mutableStateOf(false)
         private set
 
-    fun onEmailChange(v: String) { email = v.trim(); error = false }
-    fun onPasswordChange(v: String) { password = v; error = false }
+    fun onEmailChange(v: String) { email = v.trim(); emailError = null; generalError = null }
+    fun onPasswordChange(v: String) { password = v; passwordError = null; generalError = null }
 
-    // Persona 2 agrega mensajes de error más específicos y el indicador de carga en la pantalla
     fun submit(onSuccess: () -> Unit) {
-        if (email.isBlank() || password.isBlank()) {
-            error = true
-            return
-        }
         if (isLoading) return
+        emailError = FormValidators.email(email)
+        passwordError = if (password.isEmpty()) R.string.error_required else null
+        if (emailError != null || passwordError != null) return
+
         viewModelScope.launch {
             isLoading = true
             val result = ServiceLocator.auth.login(email, password)
             isLoading = false
-            if (result.isSuccess) onSuccess() else error = true
+            result
+                .onSuccess { onSuccess() }
+                .onFailure { generalError = authErrorMessage(it) }
         }
     }
 }

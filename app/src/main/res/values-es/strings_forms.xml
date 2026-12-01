@@ -1,2 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <!-- Validaciones -->
+    <string name="error_required">Este campo es obligatorio</string>
+    <string name="error_name_short">Escribe tu nombre completo (mínimo 3 caracteres)</string>
+    <string name="error_email_domain">Usa tu correo @udistrital.edu.co</string>
+    <string name="error_email_invalid">Correo no válido</string>
+    <string name="error_password_short">La contraseña debe tener al menos 6 caracteres</string>
+    <string name="error_title_length">El título debe tener entre 5 y 80 caracteres</string>
+    <string name="error_price_invalid">Escribe un precio mayor a 0</string>
+    <string name="error_description_short">La descripción debe tener al menos 10 caracteres</string>
+
+    <!-- Errores del servidor -->
+    <string name="error_invalid_credentials">Correo o contraseña incorrectos</string>
+    <string name="error_email_in_use">Este correo ya está registrado</string>
+    <string name="error_network">Sin conexión a internet. Inténtalo de nuevo.</string>
+    <string name="error_generic">Algo salió mal. Inténtalo de nuevo.</string>
+    <string name="error_publish_failed">No se pudo publicar el artículo. Inténtalo de nuevo.</string>
+    <string name="reset_email_sent">Te enviamos un enlace a tu correo para restablecer la contraseña</string>
+
+    <!-- Estado del artículo -->
+    <string name="item_condition">Estado</string>
+    <string name="cond_new">Nuevo</string>
+    <string name="cond_like_new">Como nuevo</string>
+    <string name="cond_used">Usado</string>
+
+    <!-- Notificaciones de los formularios -->
+    <string name="notif_welcome_title">¡Bienvenido a UDistrital Market!</string>
+    <string name="notif_welcome_body">Hola %1$s, tu cuenta se creó correctamente.</string>
+    <string name="notif_published_title">Artículo publicado</string>
+    <string name="notif_published_body">“%1$s” ya es visible para otros estudiantes.</string>
+</resources>
