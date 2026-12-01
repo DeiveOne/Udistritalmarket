@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.os.LocaleListCompat
 import com.udistrital.market.R
-import com.udistrital.market.data.ArticleRepository
 import com.udistrital.market.data.MockData
+import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.Transaction
 import com.udistrital.market.model.TxStatus
 import com.udistrital.market.ui.components.*
@@ -45,8 +45,8 @@ fun ProfileScreen(
     onSettings: () -> Unit
 ) {
     val user = MockData.currentUser
-    val all by ArticleRepository.articles.collectAsState()
-    val favIds by ArticleRepository.favorites.collectAsState()
+    val all by ServiceLocator.articles.articles.collectAsState()
+    val favIds by ServiceLocator.articles.favorites.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
 
     val mine = all.filter { it.sellerName == user.name }
