@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material3.*
@@ -25,8 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.udistrital.market.R
-import com.udistrital.market.data.MockData
-import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.ChatMessage
 import com.udistrital.market.ui.components.AppTopBar
 import com.udistrital.market.ui.components.ArticleImage
@@ -35,13 +32,14 @@ import com.udistrital.market.ui.theme.Gray
 import com.udistrital.market.ui.theme.Green
 import com.udistrital.market.util.formatPrice
 import com.udistrital.market.viewmodel.ChatViewModel
+import com.udistrital.market.viewmodel.MessagesViewModel
 
 @Composable
-fun MessagesScreen(onChat: (String) -> Unit) {
+fun MessagesScreen(onChat: (String) -> Unit, vm: MessagesViewModel = viewModel()) {
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.messages_title))
         LazyColumn {
-            items(MockData.chats) { chat ->
+            items(vm.chats) { chat ->
                 Row(
                     Modifier.fillMaxWidth().clickable { onChat(chat.articleId) }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -62,15 +60,14 @@ fun MessagesScreen(onChat: (String) -> Unit) {
 
 @Composable
 fun ChatScreen(articleId: String, onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
-    val article = ServiceLocator.articles.byId(articleId)
-    val name = article?.sellerName ?: "Chat"
+    val article = vm.article
     val listState = rememberLazyListState()
     LaunchedEffect(vm.messages.size) {
         if (vm.messages.isNotEmpty()) listState.animateScrollToItem(vm.messages.lastIndex)
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F9F7))) {
-        AppTopBar(name, onBack)
+        AppTopBar(vm.sellerName, onBack)
         article?.let {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xFFEFF1F3)).padding(10.dp),
@@ -96,7 +93,7 @@ fun ChatScreen(articleId: String, onBack: () -> Unit, vm: ChatViewModel = viewMo
             Modifier.fillMaxWidth().background(Color.White).imePadding().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { /* adjuntar: siguiente avance */ }) {
+            IconButton(onClick = { /* adjuntar: fuera del alcance */ }) {
                 Icon(Icons.Filled.AttachFile, null, tint = Gray)
             }
             OutlinedTextField(

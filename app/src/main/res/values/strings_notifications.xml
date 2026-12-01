@@ -1,2 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <!-- Canal de notificaciones -->
+    <string name="notif_channel_name">General notifications</string>
+    <string name="notif_channel_description">Messages, listings and account activity</string>
+
+    <!-- Notificaciones del chat -->
+    <string name="notif_message_title">New message</string>
+    <string name="notif_message_body">%1$s replied to your message</string>
+    <string name="no_notifications">You have no notifications yet</string>
+
+    <!-- Idioma -->
+    <string name="language_system">Phone language (automatic)</string>
+
+    <!-- Chat de demostración -->
+    <string name="chat_default_name">Chat</string>
+    <string name="chat_demo_mine">Hi! Is the item still available? I would like to see it tomorrow.</string>
+    <string name="chat_demo_reply">Hi! Yes, it is still available. I will be at the Engineering campus tomorrow afternoon. Does that work for you?</string>
+    <string name="chat_auto_reply">Perfect, see you there!</string>
+</resources>
