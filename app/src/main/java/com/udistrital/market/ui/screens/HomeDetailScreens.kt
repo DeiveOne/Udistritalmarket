@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.udistrital.market.R
-import com.udistrital.market.data.ArticleRepository
+import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.DealType
 import com.udistrital.market.ui.components.*
 import com.udistrital.market.ui.theme.Gray
@@ -113,8 +113,8 @@ fun HomeScreen(
 
 @Composable
 fun DetailScreen(articleId: String, onBack: () -> Unit, onContact: () -> Unit) {
-    val article = ArticleRepository.byId(articleId) ?: return
-    val favorites by ArticleRepository.favorites.collectAsState()
+    val article = ServiceLocator.articles.byId(articleId) ?: return
+    val favorites by ServiceLocator.articles.favorites.collectAsState()
     val isFav = articleId in favorites
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
@@ -160,7 +160,7 @@ fun DetailScreen(articleId: String, onBack: () -> Unit, onContact: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedIconButton(onClick = { ArticleRepository.toggleFavorite(articleId) }) {
+            OutlinedIconButton(onClick = { ServiceLocator.articles.toggleFavorite(articleId) }) {
                 Icon(
                     if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null,
                     tint = if (isFav) Color(0xFFE53935) else Gray

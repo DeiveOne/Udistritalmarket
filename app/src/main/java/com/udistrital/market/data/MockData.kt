@@ -1,10 +1,8 @@
 package com.udistrital.market.data
 
 import com.udistrital.market.model.*
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
-/** Datos de ejemplo. En el siguiente avance se reemplazan por Firebase / REST API. */
+/** Datos de ejemplo. Se usan en los repositorios de prueba (data/fake) y para cargar Firestore. */
 object MockData {
     val currentUser = User("David Enciso", "Facultad Tecnológica")
 
@@ -19,8 +17,8 @@ object MockData {
             ItemCategory.CALCULATORS, "Ingeniería", "Cálculo", "Usado - Como nuevo",
             "Carlos Mendoza", "Facultad de Ingeniería (Ing. Sistemas)", 4.8,
             "Calculadora en excelente estado, usada por 3 semestres para materias de cálculo y álgebra lineal. " +
-                "Incluye cargador original, forro protector y cable para conectar a PC. Licencia activa. " +
-                "Entrega en la sede de Ingeniería (calle 40) o Macarena."
+                    "Incluye cargador original, forro protector y cable para conectar a PC. Licencia activa. " +
+                    "Entrega en la sede de Ingeniería (calle 40) o Macarena."
         ),
         Article(
             "2", "Libro Física Vol 1 - Serway", 65000, DealType.SALE,
@@ -61,39 +59,62 @@ object MockData {
     )
 
     val chats = listOf(
-        ChatPreview("1", "Carlos Mendoza", "Ingeniería de Sistemas", "¡Hola! Sí, aún la tengo disponible…", "9:43 AM"),
-        ChatPreview("2", "Ana Gómez", "Licenciatura en Física", "Te lo dejo en $60.000 si lo recoges hoy.", "Ayer"),
+        ChatPreview(
+            "1",
+            "Carlos Mendoza",
+            "Ingeniería de Sistemas",
+            "¡Hola! Sí, aún la tengo disponible…",
+            "9:43 AM"
+        ),
+        ChatPreview(
+            "2",
+            "Ana Gómez",
+            "Licenciatura en Física",
+            "Te lo dejo en $60.000 si lo recoges hoy.",
+            "Ayer"
+        ),
         ChatPreview("3", "Juan P.", "Química", "¿Tienes la bata en talla L?", "Lun")
     )
 
     val transactions = listOf(
-        Transaction("Gafas de Protección UV Se…", 15000, "Oct 12, 2024", TxStatus.ON_SALE, ItemCategory.LAB),
-        Transaction("Libro Álgebra Lineal - Larson", 55000, "Sep 28, 2024", TxStatus.SOLD, ItemCategory.BOOKS),
-        Transaction("Portaplanos Plástico Exte…", 28000, "Sep 15, 2024", TxStatus.BOUGHT, ItemCategory.OTHER)
+        Transaction(
+            "Gafas de Protección UV Se…",
+            15000,
+            "Oct 12, 2024",
+            TxStatus.ON_SALE,
+            ItemCategory.LAB
+        ),
+        Transaction(
+            "Libro Álgebra Lineal - Larson",
+            55000,
+            "Sep 28, 2024",
+            TxStatus.SOLD,
+            ItemCategory.BOOKS
+        ),
+        Transaction(
+            "Portaplanos Plástico Exte…",
+            28000,
+            "Sep 15, 2024",
+            TxStatus.BOUGHT,
+            ItemCategory.OTHER
+        )
     )
 
     val notifications = listOf(
-        AppNotification("Nueva solicitud", "Carlos Mendoza quiere comprar tu Bata de Bioquímica.", "Hace 5 min"),
-        AppNotification("Nuevo mensaje", "Ana Gómez te respondió sobre el libro de Física.", "Hace 1 h"),
-        AppNotification("Préstamo próximo a vencer", "Devuelve «Cálculo en Varias Variables» en 2 días.", "Ayer")
+        AppNotification(
+            "Nueva solicitud",
+            "Carlos Mendoza quiere comprar tu Bata de Bioquímica.",
+            "Hace 5 min"
+        ),
+        AppNotification(
+            "Nuevo mensaje",
+            "Ana Gómez te respondió sobre el libro de Física.",
+            "Hace 1 h"
+        ),
+        AppNotification(
+            "Préstamo próximo a vencer",
+            "Devuelve «Cálculo en Varias Variables» en 2 días.",
+            "Ayer"
+        )
     )
-}
-
-/** Repositorio en memoria: permite que "Publicar" y los favoritos funcionen sin backend. */
-object ArticleRepository {
-    private val _articles = MutableStateFlow(MockData.articles)
-    val articles: StateFlow<List<Article>> = _articles
-
-    private val _favorites = MutableStateFlow(setOf("1"))
-    val favorites: StateFlow<Set<String>> = _favorites
-
-    fun add(article: Article) {
-        _articles.value = listOf(article) + _articles.value
-    }
-
-    fun byId(id: String): Article? = _articles.value.firstOrNull { it.id == id }
-
-    fun toggleFavorite(id: String) {
-        _favorites.value = if (id in _favorites.value) _favorites.value - id else _favorites.value + id
-    }
 }

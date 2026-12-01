@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.udistrital.market.R
-import com.udistrital.market.data.ArticleRepository
 import com.udistrital.market.data.MockData
+import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.ChatMessage
 import com.udistrital.market.ui.components.AppTopBar
 import com.udistrital.market.ui.components.ArticleImage
@@ -62,7 +62,7 @@ fun MessagesScreen(onChat: (String) -> Unit) {
 
 @Composable
 fun ChatScreen(articleId: String, onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
-    val article = ArticleRepository.byId(articleId)
+    val article = ServiceLocator.articles.byId(articleId)
     val name = article?.sellerName ?: "Chat"
     val listState = rememberLazyListState()
     LaunchedEffect(vm.messages.size) {
