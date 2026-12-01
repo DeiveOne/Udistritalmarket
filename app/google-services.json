@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "551808150347",
+    "project_id": "udistritalmarket",
+    "storage_bucket": "udistritalmarket.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:551808150347:android:04cfa1de9b711eeeb5d6ce",
+        "android_client_info": {
+          "package_name": "com.udistrital.market"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBB4NPcWkFGS3KjJld6rmR94EumJm_bL48"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

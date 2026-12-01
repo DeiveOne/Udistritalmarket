@@ -1,17 +1,18 @@
 package com.udistrital.market.data
 
 import android.content.Context
-import com.udistrital.market.data.fake.FakeArticleRepository
-import com.udistrital.market.data.fake.FakeAuthRepository
 import com.udistrital.market.data.fake.FakeNotificationRepository
+import com.udistrital.market.data.firebase.FirebaseAuthRepository
+import com.udistrital.market.data.firebase.FirestoreArticleRepository
 import com.udistrital.market.data.repository.ArticleRepository
 import com.udistrital.market.data.repository.AuthRepository
 import com.udistrital.market.data.repository.NotificationRepository
 
 /**
  * Único lugar donde se decide qué implementación usa la app.
- * - Persona 1: cambia auth y articles por Firebase.
- * - Persona 3: cambia notifications por LocalNotificationRepository.
+ * - auth y articles: Firebase (Persona 1).
+ * - notifications: Persona 3 la cambia por LocalNotificationRepository.
+ * Para probar sin internet, volver a FakeAuthRepository() y FakeArticleRepository().
  */
 object ServiceLocator {
     lateinit var auth: AuthRepository
@@ -28,8 +29,8 @@ object ServiceLocator {
     fun init(context: Context) {
         if (initialized) return
         val appContext = context.applicationContext
-        auth = FakeAuthRepository()
-        articles = FakeArticleRepository()
+        auth = FirebaseAuthRepository()
+        articles = FirestoreArticleRepository()
         notifications = FakeNotificationRepository(appContext)
         initialized = true
     }

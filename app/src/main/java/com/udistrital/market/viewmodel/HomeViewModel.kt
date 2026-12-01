@@ -17,6 +17,9 @@ class HomeViewModel : ViewModel() {
     val query = MutableStateFlow("")
     val filter = MutableStateFlow<DealType?>(null)
 
+    val isLoading: StateFlow<Boolean> = repo.isLoading
+    val error: StateFlow<String?> = repo.error
+
     val articles: StateFlow<List<Article>> =
         combine(repo.articles, query, filter) { list, q, f ->
             list.filter { a ->

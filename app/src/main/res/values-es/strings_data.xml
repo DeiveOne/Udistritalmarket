@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loading">Cargando…</string>
+    <string name="error_loading">No se pudieron cargar los artículos. Revisa tu conexión a internet.</string>
+    <string name="article_not_found">Este artículo ya no está disponible</string>
+</resources>

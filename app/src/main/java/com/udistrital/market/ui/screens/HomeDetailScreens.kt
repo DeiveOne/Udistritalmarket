@@ -7,11 +7,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
@@ -31,12 +31,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.udistrital.market.R
-import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.DealType
 import com.udistrital.market.ui.components.*
 import com.udistrital.market.ui.theme.Gray
 import com.udistrital.market.ui.theme.Green
 import com.udistrital.market.util.formatPrice
+import com.udistrital.market.viewmodel.DetailViewModel
 import com.udistrital.market.viewmodel.HomeViewModel
 
 @Composable
@@ -48,6 +48,8 @@ fun HomeScreen(
     val articles by vm.articles.collectAsState()
     val query by vm.query.collectAsState()
     val filter by vm.filter.collectAsState()
+    val isLoading by vm.isLoading.collectAsState()
+    val error by vm.error.collectAsState()
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -91,36 +93,67 @@ fun HomeScreen(
             }
         }
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(R.string.recent), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        when {
+            isLoading && articles.isEmpty() -> {
+                Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(color = Green)
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.loading), color = Gray)
+                }
             }
-            if (articles.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(stringResource(R.string.no_results)) }
+            error != null && articles.isEmpty() -> {
+                EmptyState(stringResource(R.string.error_loading), Modifier.fillMaxSize())
             }
-            items(articles, key = { it.id }) { a ->
-                ArticleCard(a, onClick = { onArticle(a.id) })
+            else -> {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.recent), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    }
+                    if (articles.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(stringResource(R.string.no_results)) }
+                    }
+                    items(articles, key = { it.id }) { a ->
+                        ArticleCard(a, onClick = { onArticle(a.id) })
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun DetailScreen(articleId: String, onBack: () -> Unit, onContact: () -> Unit) {
-    val article = ServiceLocator.articles.byId(articleId) ?: return
-    val favorites by ServiceLocator.articles.favorites.collectAsState()
-    val isFav = articleId in favorites
+fun DetailScreen(
+    articleId: String,
+    onBack: () -> Unit,
+    onContact: () -> Unit,
+    vm: DetailViewModel = viewModel()
+) {
+    val article by vm.article.collectAsState()
+    val isFav by vm.isFavorite.collectAsState()
+
+    val a = article
+    if (a == null) {
+        Column(Modifier.fillMaxSize().background(Color.White)) {
+            AppTopBar("", onBack)
+            EmptyState(stringResource(R.string.article_not_found))
+        }
+        return
+    }
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().height(260.dp)) {
-                ArticleImage(article.category, Modifier.fillMaxSize())
+                ArticleImage(a.category, Modifier.fillMaxSize())
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier.padding(12.dp).size(40.dp).background(Color.White.copy(alpha = 0.85f), CircleShape)
@@ -128,30 +161,30 @@ fun DetailScreen(articleId: String, onBack: () -> Unit, onContact: () -> Unit) {
             }
             Column(Modifier.padding(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tag(article.condition, Color(0xFFE3F5EA), Green)
-                    Tag(stringResource(article.dealType.label), Color(0xFFEFF1F3), Color(0xFF374151))
+                    Tag(a.condition, Color(0xFFE3F5EA), Green)
+                    Tag(stringResource(a.dealType.label), Color(0xFFEFF1F3), Color(0xFF374151))
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(article.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(a.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (article.dealType == DealType.EXCHANGE) stringResource(article.dealType.label)
-                    else formatPrice(article.price) + " COP",
+                    if (a.dealType == DealType.EXCHANGE) stringResource(a.dealType.label)
+                    else formatPrice(a.price) + " COP",
                     color = Green, fontSize = 20.sp, fontWeight = FontWeight.Bold
                 )
                 HorizontalDivider(Modifier.padding(vertical = 14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(article.sellerName, 44.dp)
+                    Avatar(a.sellerName, 44.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(article.sellerName, fontWeight = FontWeight.SemiBold)
-                        Text(article.sellerFaculty, fontSize = 12.sp, color = Gray)
+                        Text(a.sellerName, fontWeight = FontWeight.SemiBold)
+                        Text(a.sellerFaculty, fontSize = 12.sp, color = Gray)
                     }
-                    RatingChip(article.rating)
+                    RatingChip(a.rating)
                 }
                 HorizontalDivider(Modifier.padding(vertical = 14.dp))
                 Text(stringResource(R.string.description), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
-                Text(article.description, color = Color(0xFF374151), fontSize = 14.sp, lineHeight = 20.sp)
+                Text(a.description, color = Color(0xFF374151), fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
         HorizontalDivider()
@@ -160,7 +193,7 @@ fun DetailScreen(articleId: String, onBack: () -> Unit, onContact: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedIconButton(onClick = { ServiceLocator.articles.toggleFavorite(articleId) }) {
+            OutlinedIconButton(onClick = vm::toggleFavorite) {
                 Icon(
                     if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null,
                     tint = if (isFav) Color(0xFFE53935) else Gray
