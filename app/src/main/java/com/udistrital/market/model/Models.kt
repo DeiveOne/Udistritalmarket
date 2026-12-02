@@ -45,7 +45,8 @@ data class Article(
     val description: String,
     /** UID de Firebase del vendedor. Lo llena el repositorio al publicar. */
     val sellerId: String = "",
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    val status: String = "ON_SALE"
 )
 
 data class User(val name: String, val faculty: String)

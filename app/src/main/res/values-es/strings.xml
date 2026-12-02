@@ -73,8 +73,15 @@
     <string name="tab_sold">Vendidas</string>
     <string name="tab_bought">Compradas</string>
     <string name="status_on_sale">En venta</string>
-    <string name="status_sold">Vendido</string>
+    <string name="status_on_loan">En préstamo</string>
+    <string name="status_paused">Pausado</string>
+    <string name="status_sold">Vendido / Entregado</string>
     <string name="status_bought">Comprado</string>
+    <string name="edit_article">Editar publicación</string>
+    <string name="delete_article">Eliminar publicación</string>
+    <string name="delete_confirm">¿Estás seguro de que deseas eliminar esta publicación?</string>
+    <string name="delete">Eliminar</string>
+    <string name="mark_as">Cambiar estado</string>
 
     <string name="settings_title">Configuración</string>
     <string name="language">Idioma</string>

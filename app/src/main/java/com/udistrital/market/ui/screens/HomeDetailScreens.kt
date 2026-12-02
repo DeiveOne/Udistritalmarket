@@ -14,14 +14,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -140,6 +140,11 @@ fun DetailScreen(
 ) {
     val article by vm.article.collectAsState()
     val isFav by vm.isFavorite.collectAsState()
+    val isOwn by vm.isOwnArticle.collectAsState()
+
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showStatusMenu by remember { mutableStateOf(false) }
 
     val a = article
     if (a == null) {
@@ -148,6 +153,67 @@ fun DetailScreen(
             EmptyState(stringResource(R.string.article_not_found))
         }
         return
+    }
+
+    var editTitle by remember(a) { mutableStateOf(a.title) }
+    var editPrice by remember(a) { mutableStateOf(a.price.toString()) }
+    var editDescription by remember(a) { mutableStateOf(a.description) }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(stringResource(R.string.delete_article)) },
+            text = { Text(stringResource(R.string.delete_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    vm.deleteArticle(onBack)
+                }) { Text(stringResource(R.string.delete), color = Color.Red) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    if (showEditDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text(stringResource(R.string.edit_article)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editTitle,
+                        onValueChange = { editTitle = it },
+                        label = { Text(stringResource(R.string.listing_title)) },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = editPrice,
+                        onValueChange = { editPrice = it.filter { c -> c.isDigit() } },
+                        label = { Text(stringResource(R.string.price)) },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = editDescription,
+                        onValueChange = { editDescription = it },
+                        label = { Text(stringResource(R.string.description)) },
+                        minLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val p = editPrice.toIntOrNull() ?: a.price
+                    vm.updateDetails(editTitle, p, editDescription) {
+                        showEditDialog = false
+                    }
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
@@ -160,9 +226,16 @@ fun DetailScreen(
                 ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             }
             Column(Modifier.padding(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tag(a.condition, Color(0xFFE3F5EA), Green)
                     Tag(stringResource(a.dealType.label), Color(0xFFEFF1F3), Color(0xFF374151))
+                    val statusLabel = when (a.status) {
+                        "ON_LOAN" -> stringResource(R.string.status_on_loan)
+                        "SOLD" -> stringResource(R.string.status_sold)
+                        "PAUSED" -> stringResource(R.string.status_paused)
+                        else -> stringResource(R.string.status_on_sale)
+                    }
+                    Tag(statusLabel, Color(0xFFE0E9FF), Color(0xFF1E40AF))
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(a.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -199,11 +272,46 @@ fun DetailScreen(
                     tint = if (isFav) Color(0xFFE53935) else Gray
                 )
             }
-            Button(
-                onClick = { vm.contactSeller(onContact) },
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text(stringResource(R.string.contact_seller), fontWeight = FontWeight.SemiBold) }
+            if (isOwn) {
+                Box {
+                    OutlinedButton(onClick = { showStatusMenu = true }) {
+                        Text(stringResource(R.string.mark_as))
+                    }
+                    DropdownMenu(
+                        expanded = showStatusMenu,
+                        onDismissRequest = { showStatusMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.status_on_sale)) },
+                            onClick = { vm.updateStatus("ON_SALE"); showStatusMenu = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.status_on_loan)) },
+                            onClick = { vm.updateStatus("ON_LOAN"); showStatusMenu = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.status_sold)) },
+                            onClick = { vm.updateStatus("SOLD"); showStatusMenu = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.status_paused)) },
+                            onClick = { vm.updateStatus("PAUSED"); showStatusMenu = false }
+                        )
+                    }
+                }
+                IconButton(onClick = { showEditDialog = true }) {
+                    Icon(Icons.Filled.Edit, stringResource(R.string.edit_article), tint = Green)
+                }
+                IconButton(onClick = { showDeleteDialog = true }) {
+                    Icon(Icons.Filled.Delete, stringResource(R.string.delete_article), tint = Color.Red)
+                }
+            } else {
+                Button(
+                    onClick = { vm.contactSeller(onContact) },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text(stringResource(R.string.contact_seller), fontWeight = FontWeight.SemiBold) }
+            }
         }
     }
 }

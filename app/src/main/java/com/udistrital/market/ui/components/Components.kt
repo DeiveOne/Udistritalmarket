@@ -2,6 +2,7 @@
 
 package com.udistrital.market.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,16 +65,38 @@ fun ArticleImage(
     imageUri: android.net.Uri? = null
 ) {
     Box(modifier.background(GreenLight), contentAlignment = Alignment.Center) {
-        val model = imageUri ?: if (imageUrl.isNotBlank()) imageUrl else null
-        if (model != null) {
-            coil.compose.AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Icon(category.icon, null, tint = Green.copy(alpha = 0.6f), modifier = Modifier.size(48.dp))
+        val base64Bitmap = remember(imageUrl) {
+            if (imageUrl.startsWith("data:image") || (imageUrl.length > 80 && !imageUrl.startsWith("http") && !imageUrl.startsWith("content"))) {
+                try {
+                    val cleanBase64 = if ("," in imageUrl) imageUrl.substringAfter(",") else imageUrl
+                    val bytes = android.util.Base64.decode(cleanBase64, android.util.Base64.DEFAULT)
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+        }
+
+        when {
+            base64Bitmap != null -> {
+                Image(
+                    bitmap = base64Bitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            imageUrl.isNotBlank() || imageUri != null -> {
+                AsyncImage(
+                    model = imageUri ?: imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            else -> {
+                Icon(category.icon, null, tint = Green.copy(alpha = 0.6f), modifier = Modifier.size(48.dp))
+            }
         }
     }
 }

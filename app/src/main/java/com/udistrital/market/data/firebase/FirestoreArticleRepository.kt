@@ -8,7 +8,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
-import com.udistrital.market.data.MockData
 import com.udistrital.market.data.repository.ArticleRepository
 import com.udistrital.market.model.Article
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +36,6 @@ class FirestoreArticleRepository(
 
     private var articlesListener: ListenerRegistration? = null
     private var favoritesListener: ListenerRegistration? = null
-    private var seedChecked = false
 
     init {
         auth.addAuthStateListener { start(it.currentUser?.uid) }
@@ -70,10 +68,6 @@ class FirestoreArticleRepository(
                 if (snap == null) return@addSnapshotListener
                 _error.value = null
 
-                if (!snap.metadata.isFromCache && snap.isEmpty && !seedChecked) {
-                    seedChecked = true
-                    seed(uid)
-                }
                 _articles.value = snap.documents.mapNotNull { it.toArticle() }
             }
 
@@ -83,18 +77,6 @@ class FirestoreArticleRepository(
             }
     }
 
-    private fun seed(uid: String) {
-        val batch = db.batch()
-        val now = System.currentTimeMillis()
-        MockData.articles.forEachIndexed { i, article ->
-            batch.set(
-                db.collection(ARTICLES).document(article.id),
-                article.toFirestoreMap(uid, now - i * 60_000L)
-            )
-        }
-        batch.commit()
-    }
-
     override fun byId(id: String): Article? = _articles.value.firstOrNull { it.id == id }
 
     override suspend fun add(article: Article): Result<Unit> = add(article, null)
@@ -102,7 +84,7 @@ class FirestoreArticleRepository(
     override suspend fun add(article: Article, imageUri: android.net.Uri?): Result<Unit> = runCatching {
         val uid = auth.currentUser?.uid ?: "user_${System.currentTimeMillis()}"
         var imageUrl = article.imageUrl
-        if (imageUri != null) {
+        if (imageUri != null && imageUrl.isBlank()) {
             try {
                 val storageRef = com.google.firebase.storage.FirebaseStorage.getInstance().reference
                     .child("articles/${article.id}_${System.currentTimeMillis()}.jpg")
@@ -110,7 +92,6 @@ class FirestoreArticleRepository(
                 imageUrl = storageRef.downloadUrl.await().toString()
             } catch (e: Exception) {
                 e.printStackTrace()
-                // Si la subida a Firebase Storage falla o no hay permisos, convertimos a Base64 para guardar en Firestore con 100% persistencia
                 imageUrl = uriToBase64(imageUri) ?: imageUri.toString()
             }
         }
@@ -126,20 +107,80 @@ class FirestoreArticleRepository(
         Unit
     }
 
+    override suspend fun deleteArticle(id: String): Result<Unit> = runCatching {
+        try {
+            db.collection(ARTICLES).document(id).delete().await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        _articles.value = _articles.value.filter { it.id != id }
+        Unit
+    }
+
+    override suspend fun updateArticleStatus(id: String, status: String): Result<Unit> = runCatching {
+        try {
+            db.collection(ARTICLES).document(id).update("status", status).await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        _articles.value = _articles.value.map {
+            if (it.id == id) it.copy(status = status) else it
+        }
+        Unit
+    }
+
+    override suspend fun updateArticleDetails(
+        id: String,
+        title: String,
+        price: Int,
+        description: String
+    ): Result<Unit> = runCatching {
+        val trimmedTitle = title.trim()
+        val trimmedDesc = description.trim()
+        try {
+            db.collection(ARTICLES).document(id).update(
+                mapOf(
+                    "title" to trimmedTitle,
+                    "price" to price,
+                    "description" to trimmedDesc
+                )
+            ).await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        _articles.value = _articles.value.map {
+            if (it.id == id) it.copy(title = trimmedTitle, price = price, description = trimmedDesc) else it
+        }
+        Unit
+    }
+
     private fun uriToBase64(uri: android.net.Uri): String? {
         val ctx = context ?: return null
         return try {
-            val inputStream = ctx.contentResolver.openInputStream(uri) ?: return null
-            val bitmap = BitmapFactory.decodeStream(inputStream) ?: return null
-            inputStream.close()
-            val outputStream = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 70, outputStream)
-            val bytes = outputStream.toByteArray()
-            "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+            val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bitmap != null) {
+                val scaled = scaleBitmap(bitmap, 600)
+                val baos = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 60, baos)
+                val compressedBytes = baos.toByteArray()
+                "data:image/jpeg;base64," + Base64.encodeToString(compressedBytes, Base64.NO_WRAP)
+            } else {
+                "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
+    }
+
+    private fun scaleBitmap(bm: Bitmap, maxDim: Int): Bitmap {
+        val w = bm.width
+        val h = bm.height
+        if (w <= maxDim && h <= maxDim) return bm
+        val aspect = w.toFloat() / h.toFloat()
+        val (targetW, targetH) = if (w > h) maxDim to (maxDim / aspect).toInt() else (maxDim * aspect).toInt() to maxDim
+        return Bitmap.createScaledBitmap(bm, targetW, targetH, true)
     }
 
     override fun toggleFavorite(id: String) {
