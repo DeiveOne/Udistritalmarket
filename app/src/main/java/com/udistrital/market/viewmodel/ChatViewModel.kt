@@ -13,7 +13,6 @@ import com.udistrital.market.model.Article
 import com.udistrital.market.model.ChatMessage
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,19 +25,11 @@ class ChatViewModel(
     val article: Article? = ServiceLocator.articles.byId(articleId)
     val sellerName: String = article?.sellerName ?: application.getString(R.string.chat_default_name)
 
-    private val defaultMessages = listOf(
-        ChatMessage(application.getString(R.string.chat_demo_mine), true, "9:41 AM"),
-        ChatMessage(application.getString(R.string.chat_demo_reply), false, "9:43 AM")
-    )
-
     val messages: StateFlow<List<ChatMessage>> = ServiceLocator.chat.getMessages(articleId)
-        .map { list ->
-            if (list.isEmpty()) defaultMessages else list
-        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = defaultMessages
+            initialValue = emptyList()
         )
 
     var input by mutableStateOf("")
@@ -49,7 +40,13 @@ class ChatViewModel(
         input = ""
 
         viewModelScope.launch {
-            ServiceLocator.chat.sendMessage(articleId, text)
+            ServiceLocator.chat.sendMessage(
+                articleId = articleId,
+                text = text,
+                sellerId = article?.sellerId.orEmpty(),
+                sellerName = article?.sellerName.orEmpty(),
+                faculty = article?.faculty.orEmpty()
+            )
         }
     }
 }
