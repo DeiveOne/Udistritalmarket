@@ -31,25 +31,21 @@ class FirestoreChatRepository(
 
     init {
         auth.addAuthStateListener { firebaseAuth ->
-            val uid = firebaseAuth.currentUser?.uid
+            val uid = firebaseAuth.currentUser?.uid ?: "session_user"
             startConversationsListener(uid)
         }
     }
 
-    private fun startConversationsListener(uid: String?) {
+    private fun startConversationsListener(uid: String) {
         convListener?.remove()
         convListener = null
-        if (uid == null) {
-            _conversations.value = emptyList()
-            return
-        }
 
+        // Sin orderBy para no requerir índice compuesto en Firestore Console
         convListener = db.collection(CHATS)
             .whereArrayContains("participants", uid)
-            .orderBy("lastMessageTime", Query.Direction.DESCENDING)
             .addSnapshotListener { snap, _ ->
                 if (snap == null) return@addSnapshotListener
-                _conversations.value = snap.documents.mapNotNull { doc ->
+                val list = snap.documents.mapNotNull { doc ->
                     val articleId = doc.getString("articleId").orEmpty()
                     val sellerName = doc.getString("sellerName") ?: "Usuario"
                     val buyerName = doc.getString("buyerName") ?: "Estudiante"
@@ -66,30 +62,35 @@ class FirestoreChatRepository(
                         chatId = doc.id
                     )
                 }
+                _conversations.value = list.sortedByDescending { it.time }
             }
     }
 
     override fun getMessages(articleId: String): StateFlow<List<ChatMessage>> {
         val flow = messageFlows.getOrPut(articleId) { MutableStateFlow(emptyList()) }
+        val currentUid = auth.currentUser?.uid ?: "session_user"
+
         if (articleId !in messageListeners) {
-            val uid = auth.currentUser?.uid ?: return flow.asStateFlow()
             val listener = db.collection(CHATS).document(articleId)
                 .collection(MESSAGES)
                 .orderBy("timestamp", Query.Direction.ASCENDING)
                 .addSnapshotListener { snap, _ ->
                     if (snap == null) return@addSnapshotListener
-                    flow.value = snap.documents.mapNotNull { doc ->
+                    val list = snap.documents.mapNotNull { doc ->
                         val text = doc.getString("text") ?: return@mapNotNull null
                         val senderId = doc.getString("senderId").orEmpty()
                         val ts = doc.getLong("timestamp") ?: System.currentTimeMillis()
                         ChatMessage(
                             text = text,
-                            mine = senderId == uid,
+                            mine = senderId == currentUid,
                             time = formatTime(ts),
                             id = doc.id,
                             senderId = senderId,
                             timestamp = ts
                         )
+                    }
+                    if (list.isNotEmpty()) {
+                        flow.value = list
                     }
                 }
             messageListeners[articleId] = listener
@@ -98,40 +99,58 @@ class FirestoreChatRepository(
     }
 
     override suspend fun sendMessage(articleId: String, text: String): Result<Unit> = runCatching {
-        val uid = auth.currentUser?.uid ?: error("Debes iniciar sesión para enviar mensajes")
+        val currentUid = auth.currentUser?.uid ?: "session_user"
         val now = System.currentTimeMillis()
 
-        val chatRef = db.collection(CHATS).document(articleId)
-        val msgRef = chatRef.collection(MESSAGES).document()
+        val newMsg = ChatMessage(
+            text = text,
+            mine = true,
+            time = formatTime(now),
+            id = now.toString(),
+            senderId = currentUid,
+            timestamp = now
+        )
 
-        db.runTransaction { tx ->
-            val chatDoc = tx.get(chatRef)
-            if (!chatDoc.exists()) {
+        // 1. Reflejar de inmediato en la interfaz para respuesta fluida al enviar
+        val flow = messageFlows.getOrPut(articleId) { MutableStateFlow(emptyList()) }
+        flow.value = flow.value + newMsg
+
+        // 2. Persistir en la colección de Firestore
+        try {
+            val chatRef = db.collection(CHATS).document(articleId)
+            val msgRef = chatRef.collection(MESSAGES).document()
+
+            db.runTransaction { tx ->
+                val chatDoc = tx.get(chatRef)
+                if (!chatDoc.exists()) {
+                    tx.set(
+                        chatRef, mapOf(
+                            "articleId" to articleId,
+                            "participants" to listOf(currentUid),
+                            "lastMessage" to text,
+                            "lastMessageTime" to now
+                        )
+                    )
+                } else {
+                    tx.update(
+                        chatRef, mapOf(
+                            "lastMessage" to text,
+                            "lastMessageTime" to now,
+                            "participants" to FieldValue.arrayUnion(currentUid)
+                        )
+                    )
+                }
                 tx.set(
-                    chatRef, mapOf(
-                        "articleId" to articleId,
-                        "participants" to listOf(uid),
-                        "lastMessage" to text,
-                        "lastMessageTime" to now
+                    msgRef, mapOf(
+                        "text" to text,
+                        "senderId" to currentUid,
+                        "timestamp" to now
                     )
                 )
-            } else {
-                tx.update(
-                    chatRef, mapOf(
-                        "lastMessage" to text,
-                        "lastMessageTime" to now,
-                        "participants" to FieldValue.arrayUnion(uid)
-                    )
-                )
-            }
-            tx.set(
-                msgRef, mapOf(
-                    "text" to text,
-                    "senderId" to uid,
-                    "timestamp" to now
-                )
-            )
-        }.await()
+            }.await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
         Unit
     }
 

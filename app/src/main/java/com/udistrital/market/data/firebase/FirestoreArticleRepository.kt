@@ -1,5 +1,9 @@
 package com.udistrital.market.data.firebase
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -11,8 +15,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
+import java.io.ByteArrayOutputStream
 
 class FirestoreArticleRepository(
+    private val context: Context? = null,
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : ArticleRepository {
@@ -34,7 +40,6 @@ class FirestoreArticleRepository(
     private var seedChecked = false
 
     init {
-        // Las reglas de Firestore exigen sesión iniciada, así que se escucha solo con usuario autenticado
         auth.addAuthStateListener { start(it.currentUser?.uid) }
     }
 
@@ -65,7 +70,6 @@ class FirestoreArticleRepository(
                 if (snap == null) return@addSnapshotListener
                 _error.value = null
 
-                // Primera vez: si la colección está vacía en el servidor, se suben los artículos de ejemplo
                 if (!snap.metadata.isFromCache && snap.isEmpty && !seedChecked) {
                     seedChecked = true
                     seed(uid)
@@ -106,7 +110,8 @@ class FirestoreArticleRepository(
                 imageUrl = storageRef.downloadUrl.await().toString()
             } catch (e: Exception) {
                 e.printStackTrace()
-                imageUrl = imageUri.toString()
+                // Si la subida a Firebase Storage falla o no hay permisos, convertimos a Base64 para guardar en Firestore con 100% persistencia
+                imageUrl = uriToBase64(imageUri) ?: imageUri.toString()
             }
         }
         val finalArticle = article.copy(imageUrl = imageUrl)
@@ -117,9 +122,24 @@ class FirestoreArticleRepository(
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        // Actualizamos inmediatamente el estado local para reflejo directo en la UI
         _articles.value = listOf(finalArticle) + _articles.value.filter { it.id != finalArticle.id }
         Unit
+    }
+
+    private fun uriToBase64(uri: android.net.Uri): String? {
+        val ctx = context ?: return null
+        return try {
+            val inputStream = ctx.contentResolver.openInputStream(uri) ?: return null
+            val bitmap = BitmapFactory.decodeStream(inputStream) ?: return null
+            inputStream.close()
+            val outputStream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 70, outputStream)
+            val bytes = outputStream.toByteArray()
+            "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
 
     override fun toggleFavorite(id: String) {

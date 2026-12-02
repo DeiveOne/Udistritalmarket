@@ -35,7 +35,7 @@ object ServiceLocator {
         if (initialized) return
         val appContext = context.applicationContext
         auth = FirebaseAuthRepository()
-        articles = FirestoreArticleRepository()
+        articles = FirestoreArticleRepository(appContext)
         notifications = LocalNotificationRepository(appContext)
         chat = FirestoreChatRepository()
         transactions = FirestoreTransactionRepository()
