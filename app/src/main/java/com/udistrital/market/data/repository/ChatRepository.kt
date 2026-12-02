@@ -7,5 +7,11 @@ import kotlinx.coroutines.flow.StateFlow
 interface ChatRepository {
     fun getConversations(): StateFlow<List<ChatPreview>>
     fun getMessages(articleId: String): StateFlow<List<ChatMessage>>
-    suspend fun sendMessage(articleId: String, text: String): Result<Unit>
+    suspend fun sendMessage(
+        articleId: String,
+        text: String,
+        sellerId: String = "",
+        sellerName: String = "",
+        faculty: String = ""
+    ): Result<Unit>
 }

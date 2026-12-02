@@ -1,11 +1,17 @@
 package com.udistrital.market.viewmodel
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuth
 import com.udistrital.market.R
 import com.udistrital.market.data.MockData
 import com.udistrital.market.data.ServiceLocator
@@ -13,7 +19,10 @@ import com.udistrital.market.model.Article
 import com.udistrital.market.model.DealType
 import com.udistrital.market.model.ItemCategory
 import com.udistrital.market.model.ItemCondition
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 class PublishViewModel : ViewModel() {
     val faculties: List<String> = MockData.faculties
@@ -34,7 +43,9 @@ class PublishViewModel : ViewModel() {
         private set
     var subject by mutableStateOf("")
         private set
-    var imageUri by mutableStateOf<android.net.Uri?>(null)
+    var imageUri by mutableStateOf<Uri?>(null)
+        private set
+    var imageBase64 by mutableStateOf<String?>(null)
         private set
 
     var titleError by mutableStateOf<Int?>(null)
@@ -59,7 +70,44 @@ class PublishViewModel : ViewModel() {
     fun onDescriptionChange(v: String) { description = v; descriptionError = null }
     fun onFacultyChange(i: Int) { facultyIndex = i }
     fun onSubjectChange(v: String) { subject = v }
-    fun onImageSelected(uri: android.net.Uri?) { imageUri = uri }
+
+    fun onImageSelected(context: Context, uri: Uri?) {
+        imageUri = uri
+        if (uri == null) {
+            imageBase64 = null
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val inputStream = context.contentResolver.openInputStream(uri)
+                if (inputStream != null) {
+                    val bitmap = BitmapFactory.decodeStream(inputStream)
+                    inputStream.close()
+                    if (bitmap != null) {
+                        val scaled = scaleBitmap(bitmap, 800)
+                        val baos = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 75, baos)
+                        val bytes = baos.toByteArray()
+                        val encoded = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                        withContext(Dispatchers.Main) {
+                            imageBase64 = encoded
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private fun scaleBitmap(bm: Bitmap, maxDim: Int): Bitmap {
+        val w = bm.width
+        val h = bm.height
+        if (w <= maxDim && h <= maxDim) return bm
+        val aspect = w.toFloat() / h.toFloat()
+        val (targetW, targetH) = if (w > h) maxDim to (maxDim / aspect).toInt() else (maxDim * aspect).toInt() to maxDim
+        return Bitmap.createScaledBitmap(bm, targetW, targetH, true)
+    }
 
     private fun validate(): Boolean {
         titleError = FormValidators.title(title)
@@ -74,6 +122,8 @@ class PublishViewModel : ViewModel() {
         if (isLoading || !validate()) return
 
         val user = ServiceLocator.auth.currentUser.value ?: MockData.currentUser
+        val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+
         val article = Article(
             id = System.currentTimeMillis().toString(),
             title = title.trim(),
@@ -86,7 +136,9 @@ class PublishViewModel : ViewModel() {
             sellerName = user.name,
             sellerFaculty = user.faculty,
             rating = 5.0,
-            description = description.trim()
+            description = description.trim(),
+            imageUrl = imageBase64.orEmpty(),
+            sellerId = uid
         )
 
         viewModelScope.launch {
@@ -110,5 +162,6 @@ class PublishViewModel : ViewModel() {
         categoryIndex = 0; facultyIndex = 0
         dealType = DealType.SALE; condition = ItemCondition.USED
         imageUri = null
+        imageBase64 = null
     }
 }

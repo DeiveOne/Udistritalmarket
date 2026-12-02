@@ -5,12 +5,14 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.data.repository.ChatRepository
 import com.udistrital.market.model.ChatMessage
 import com.udistrital.market.model.ChatPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,14 +42,13 @@ class FirestoreChatRepository(
         convListener?.remove()
         convListener = null
 
-        // Sin orderBy para no requerir índice compuesto en Firestore Console
         convListener = db.collection(CHATS)
             .whereArrayContains("participants", uid)
             .addSnapshotListener { snap, _ ->
                 if (snap == null) return@addSnapshotListener
                 val list = snap.documents.mapNotNull { doc ->
                     val articleId = doc.getString("articleId").orEmpty()
-                    val sellerName = doc.getString("sellerName") ?: "Usuario"
+                    val sellerName = doc.getString("sellerName") ?: "Vendedor"
                     val buyerName = doc.getString("buyerName") ?: "Estudiante"
                     val sellerId = doc.getString("sellerId").orEmpty()
                     val otherName = if (uid == sellerId) buyerName else sellerName
@@ -62,7 +63,9 @@ class FirestoreChatRepository(
                         chatId = doc.id
                     )
                 }
-                _conversations.value = list.sortedByDescending { it.time }
+                if (list.isNotEmpty()) {
+                    _conversations.value = list
+                }
             }
     }
 
@@ -98,8 +101,17 @@ class FirestoreChatRepository(
         return flow.asStateFlow()
     }
 
-    override suspend fun sendMessage(articleId: String, text: String): Result<Unit> = runCatching {
+    override suspend fun sendMessage(
+        articleId: String,
+        text: String,
+        sellerId: String,
+        sellerName: String,
+        faculty: String
+    ): Result<Unit> = runCatching {
         val currentUid = auth.currentUser?.uid ?: "session_user"
+        val currentUserName = auth.currentUser?.displayName.orEmpty().ifBlank {
+            ServiceLocator.auth.currentUser.value?.name ?: "Estudiante"
+        }
         val now = System.currentTimeMillis()
 
         val newMsg = ChatMessage(
@@ -111,11 +123,29 @@ class FirestoreChatRepository(
             timestamp = now
         )
 
-        // 1. Reflejar de inmediato en la interfaz para respuesta fluida al enviar
+        // 1. Reflejar de inmediato los mensajes en el chat activo
         val flow = messageFlows.getOrPut(articleId) { MutableStateFlow(emptyList()) }
         flow.value = flow.value + newMsg
 
-        // 2. Persistir en la colección de Firestore
+        // 2. Agregar o actualizar la conversación en el listado permanente de chats (MessagesScreen)
+        val targetSellerId = sellerId.ifBlank { "seller_$articleId" }
+        val targetSellerName = sellerName.ifBlank { "Vendedor" }
+        val participants = listOf(currentUid, targetSellerId).distinct()
+
+        val newPreview = ChatPreview(
+            articleId = articleId,
+            name = if (currentUid == targetSellerId) currentUserName else targetSellerName,
+            career = faculty,
+            lastMessage = text,
+            time = formatTime(now),
+            chatId = articleId
+        )
+
+        _conversations.update { list ->
+            listOf(newPreview) + list.filter { it.articleId != articleId }
+        }
+
+        // 3. Persistir en la colección de Firestore con participantes completos
         try {
             val chatRef = db.collection(CHATS).document(articleId)
             val msgRef = chatRef.collection(MESSAGES).document()
@@ -126,7 +156,12 @@ class FirestoreChatRepository(
                     tx.set(
                         chatRef, mapOf(
                             "articleId" to articleId,
-                            "participants" to listOf(currentUid),
+                            "sellerId" to targetSellerId,
+                            "sellerName" to targetSellerName,
+                            "buyerId" to currentUid,
+                            "buyerName" to currentUserName,
+                            "faculty" to faculty,
+                            "participants" to participants,
                             "lastMessage" to text,
                             "lastMessageTime" to now
                         )
@@ -136,7 +171,7 @@ class FirestoreChatRepository(
                         chatRef, mapOf(
                             "lastMessage" to text,
                             "lastMessageTime" to now,
-                            "participants" to FieldValue.arrayUnion(currentUid)
+                            "participants" to FieldValue.arrayUnion(currentUid, targetSellerId)
                         )
                     )
                 }

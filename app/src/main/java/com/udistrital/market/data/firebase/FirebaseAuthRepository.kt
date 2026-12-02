@@ -15,7 +15,6 @@ class FirebaseAuthRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : AuthRepository {
 
-    // Se inicializa con la sesión guardada para saber al instante si hay usuario
     private val _currentUser = MutableStateFlow<User?>(
         auth.currentUser?.let { User(it.displayName ?: it.email.orEmpty(), "") }
     )
@@ -81,14 +80,31 @@ class FirebaseAuthRepository(
     }
 
     override suspend fun updateProfile(name: String, faculty: String): Result<Unit> = runCatching {
-        val uid = auth.currentUser?.uid ?: error("No hay usuario autenticado")
-        db.collection(USERS).document(uid).update(
-            mapOf(
-                "name" to name.trim(),
-                "faculty" to faculty
-            )
-        ).await()
-        _currentUser.value = User(name.trim(), faculty)
+        val uid = auth.currentUser?.uid
+        val trimmedName = name.trim()
+        if (uid != null) {
+            db.collection(USERS).document(uid).update(
+                mapOf(
+                    "name" to trimmedName,
+                    "faculty" to faculty
+                )
+            ).await()
+
+            // Actualizamos sellerName y sellerFaculty en las publicaciones creadas por este usuario
+            try {
+                val snap = db.collection("articles").whereEqualTo("sellerId", uid).get().await()
+                if (!snap.isEmpty) {
+                    val batch = db.batch()
+                    snap.documents.forEach { doc ->
+                        batch.update(doc.reference, mapOf("sellerName" to trimmedName, "sellerFaculty" to faculty))
+                    }
+                    batch.commit().await()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        _currentUser.value = User(trimmedName, faculty)
         Unit
     }
 

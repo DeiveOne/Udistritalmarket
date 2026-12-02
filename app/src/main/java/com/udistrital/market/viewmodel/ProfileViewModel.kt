@@ -2,6 +2,7 @@ package com.udistrital.market.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuth
 import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.Article
 import com.udistrital.market.model.User
@@ -21,7 +22,12 @@ class ProfileViewModel : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ServiceLocator.auth.currentUser.value.orPlaceholder())
 
     val myArticles: StateFlow<List<Article>> =
-        combine(repo.articles, user) { list, u -> list.filter { it.sellerName == u.name } }
+        combine(repo.articles, user) { list, u ->
+            val uid = FirebaseAuth.getInstance().currentUser?.uid
+            list.filter { a ->
+                (uid != null && a.sellerId == uid) || a.sellerName.equals(u.name, ignoreCase = true)
+            }
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val favoriteArticles: StateFlow<List<Article>> =

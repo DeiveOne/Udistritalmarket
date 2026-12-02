@@ -48,7 +48,7 @@ fun PublishScreen(onPublished: () -> Unit, vm: PublishViewModel = viewModel()) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        vm.onImageSelected(uri)
+        vm.onImageSelected(context, uri)
     }
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
