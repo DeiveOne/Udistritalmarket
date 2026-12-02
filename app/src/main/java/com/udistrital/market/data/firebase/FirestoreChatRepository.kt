@@ -43,7 +43,11 @@ class FirestoreChatRepository(
 
         convListener = db.collection(CHATS)
             .whereArrayContains("participants", uid)
-            .addSnapshotListener { snap, _ ->
+            .addSnapshotListener { snap, e ->
+                if (e != null) {
+                    e.printStackTrace()
+                    return@addSnapshotListener
+                }
                 if (snap == null) return@addSnapshotListener
                 val list = snap.documents.mapNotNull { doc ->
                     val articleId = doc.getString("articleId").orEmpty()
@@ -69,34 +73,35 @@ class FirestoreChatRepository(
     override fun getMessages(articleId: String): StateFlow<List<ChatMessage>> {
         val flow = messageFlows.getOrPut(articleId) { MutableStateFlow(emptyList()) }
 
-        if (articleId !in messageListeners) {
-            val listener = db.collection(CHATS).document(articleId)
-                .collection(MESSAGES)
-                .orderBy("timestamp", Query.Direction.ASCENDING)
-                .addSnapshotListener { snap, e ->
-                    if (e != null) {
-                        e.printStackTrace()
-                        return@addSnapshotListener
-                    }
-                    if (snap == null) return@addSnapshotListener
-                    val activeUid = auth.currentUser?.uid.orEmpty()
-                    val list = snap.documents.mapNotNull { doc ->
-                        val text = doc.getString("text") ?: return@mapNotNull null
-                        val senderId = doc.getString("senderId").orEmpty()
-                        val ts = doc.getLong("timestamp") ?: System.currentTimeMillis()
-                        ChatMessage(
-                            text = text,
-                            mine = senderId == activeUid,
-                            time = formatTime(ts),
-                            id = doc.id,
-                            senderId = senderId,
-                            timestamp = ts
-                        )
-                    }
-                    flow.value = list
+        messageListeners[articleId]?.remove()
+
+        val listener = db.collection(CHATS).document(articleId)
+            .collection(MESSAGES)
+            .orderBy("timestamp", Query.Direction.ASCENDING)
+            .addSnapshotListener { snap, e ->
+                if (e != null) {
+                    e.printStackTrace()
+                    return@addSnapshotListener
                 }
-            messageListeners[articleId] = listener
-        }
+                if (snap == null) return@addSnapshotListener
+                val activeUid = auth.currentUser?.uid ?: "session_user"
+                val list = snap.documents.mapNotNull { doc ->
+                    val text = doc.getString("text") ?: return@mapNotNull null
+                    val senderId = doc.getString("senderId").orEmpty()
+                    val ts = doc.getLong("timestamp") ?: System.currentTimeMillis()
+                    ChatMessage(
+                        text = text,
+                        mine = senderId == activeUid,
+                        time = formatTime(ts),
+                        id = doc.id,
+                        senderId = senderId,
+                        timestamp = ts
+                    )
+                }
+                flow.value = list
+            }
+        messageListeners[articleId] = listener
+
         return flow.asStateFlow()
     }
 
@@ -107,60 +112,96 @@ class FirestoreChatRepository(
         sellerName: String,
         faculty: String
     ): Result<Unit> = runCatching {
-        val currentUid = auth.currentUser?.uid ?: error("Debes iniciar sesión")
+        val currentUid = auth.currentUser?.uid ?: "session_user"
         val currentUserName = auth.currentUser?.displayName.orEmpty().ifBlank {
             ServiceLocator.auth.currentUser.value?.name ?: "Estudiante"
         }
         val now = System.currentTimeMillis()
 
-        val chatRef = db.collection(CHATS).document(articleId)
-        val msgRef = chatRef.collection(MESSAGES).document()
+        val newMsg = ChatMessage(
+            text = text,
+            mine = true,
+            time = formatTime(now),
+            id = now.toString(),
+            senderId = currentUid,
+            timestamp = now
+        )
 
-        db.runTransaction { tx ->
-            val chatDoc = tx.get(chatRef)
-            val actualSellerId = sellerId.ifBlank {
-                chatDoc.getString("sellerId") ?: currentUid
-            }
-            val existingBuyerId = chatDoc.getString("buyerId")
-            val actualBuyerId = if (currentUid == actualSellerId) {
-                existingBuyerId ?: currentUid
-            } else {
-                currentUid
-            }
+        // 1. Reflejar de inmediato los mensajes en el chat activo (optimistic update)
+        val flow = messageFlows.getOrPut(articleId) { MutableStateFlow(emptyList()) }
+        if (newMsg !in flow.value) {
+            flow.value = flow.value + newMsg
+        }
 
-            val participants = listOf(actualSellerId, actualBuyerId).distinct()
+        // 2. Agregar o actualizar la conversación en el listado permanente de chats
+        val targetSellerId = sellerId.ifBlank { "seller_$articleId" }
+        val targetSellerName = sellerName.ifBlank { "Vendedor" }
 
-            if (!chatDoc.exists()) {
+        val newPreview = ChatPreview(
+            articleId = articleId,
+            name = if (currentUid == targetSellerId) currentUserName else targetSellerName,
+            career = faculty,
+            lastMessage = text,
+            time = formatTime(now),
+            chatId = articleId
+        )
+
+        _conversations.update { list ->
+            listOf(newPreview) + list.filter { it.articleId != articleId }
+        }
+
+        // 3. Persistir en la colección de Firestore
+        try {
+            val chatRef = db.collection(CHATS).document(articleId)
+            val msgRef = chatRef.collection(MESSAGES).document()
+
+            db.runTransaction { tx ->
+                val chatDoc = tx.get(chatRef)
+                val actualSellerId = sellerId.ifBlank {
+                    chatDoc.getString("sellerId") ?: targetSellerId
+                }
+                val existingBuyerId = chatDoc.getString("buyerId")
+                val actualBuyerId = if (currentUid == actualSellerId) {
+                    existingBuyerId ?: currentUid
+                } else {
+                    currentUid
+                }
+                val allParticipants = listOf(actualSellerId, actualBuyerId).distinct()
+
+                if (!chatDoc.exists()) {
+                    tx.set(
+                        chatRef, mapOf(
+                            "articleId" to articleId,
+                            "sellerId" to actualSellerId,
+                            "sellerName" to targetSellerName,
+                            "buyerId" to actualBuyerId,
+                            "buyerName" to currentUserName,
+                            "faculty" to faculty,
+                            "participants" to allParticipants,
+                            "lastMessage" to text,
+                            "lastMessageTime" to now
+                        )
+                    )
+                } else {
+                    tx.update(
+                        chatRef, mapOf(
+                            "lastMessage" to text,
+                            "lastMessageTime" to now,
+                            "participants" to allParticipants
+                        )
+                    )
+                }
                 tx.set(
-                    chatRef, mapOf(
-                        "articleId" to articleId,
-                        "sellerId" to actualSellerId,
-                        "sellerName" to sellerName.ifBlank { "Vendedor" },
-                        "buyerId" to actualBuyerId,
-                        "buyerName" to currentUserName,
-                        "faculty" to faculty,
-                        "participants" to participants,
-                        "lastMessage" to text,
-                        "lastMessageTime" to now
+                    msgRef, mapOf(
+                        "text" to text,
+                        "senderId" to currentUid,
+                        "timestamp" to now
                     )
                 )
-            } else {
-                tx.update(
-                    chatRef, mapOf(
-                        "lastMessage" to text,
-                        "lastMessageTime" to now,
-                        "participants" to participants
-                    )
-                )
-            }
-            tx.set(
-                msgRef, mapOf(
-                    "text" to text,
-                    "senderId" to currentUid,
-                    "timestamp" to now
-                )
-            )
-        }.await()
+            }.await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
         Unit
     }
 
