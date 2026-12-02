@@ -23,7 +23,7 @@ class FirestoreTransactionRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : TransactionRepository {
 
-    private val _transactions = MutableStateFlow<List<Transaction>>(MockData.transactions)
+    private val _transactions = MutableStateFlow<List<Transaction>>(emptyList())
     override val transactions: StateFlow<List<Transaction>> = _transactions.asStateFlow()
 
     private var listener: ListenerRegistration? = null
@@ -38,7 +38,7 @@ class FirestoreTransactionRepository(
         listener?.remove()
         listener = null
         if (uid == null) {
-            _transactions.value = MockData.transactions
+            _transactions.value = emptyList()
             return
         }
 
@@ -50,8 +50,7 @@ class FirestoreTransactionRepository(
                 )
             )
             .addSnapshotListener { snap, _ ->
-                if (snap == null || snap.isEmpty) return@addSnapshotListener
-                val list = snap.documents.mapNotNull { doc ->
+                val txs = snap?.documents?.mapNotNull { doc ->
                     val title = doc.getString("title") ?: return@mapNotNull null
                     val price = (doc.getLong("price") ?: 0L).toInt()
                     val statusStr = doc.getString("status") ?: TxStatus.ON_SALE.name
@@ -70,8 +69,38 @@ class FirestoreTransactionRepository(
                         sellerId = doc.getString("sellerId").orEmpty(),
                         timestamp = ts
                     )
-                }
-                if (list.isNotEmpty()) _transactions.value = list
+                }.orEmpty()
+
+                db.collection("articles").whereEqualTo("sellerId", uid)
+                    .get()
+                    .addOnSuccessListener { articleSnap ->
+                        val articleTxs = articleSnap.documents.mapNotNull { doc ->
+                            val title = doc.getString("title") ?: return@mapNotNull null
+                            val price = (doc.getLong("price") ?: 0L).toInt()
+                            val statusStr = doc.getString("status") ?: "ON_SALE"
+                            val categoryStr = doc.getString("category") ?: ItemCategory.OTHER.name
+                            val ts = doc.getLong("createdAt") ?: System.currentTimeMillis()
+                            val txStatus = when (statusStr) {
+                                "SOLD" -> TxStatus.SOLD
+                                else -> TxStatus.ON_SALE
+                            }
+                            Transaction(
+                                title = title,
+                                price = price,
+                                date = formatDate(ts),
+                                status = txStatus,
+                                category = enumOrDefault(categoryStr, ItemCategory.OTHER),
+                                id = "art_${doc.id}",
+                                articleId = doc.id,
+                                sellerId = uid,
+                                timestamp = ts
+                            )
+                        }
+                        val combined = (txs + articleTxs).distinctBy { it.articleId.ifEmpty { it.id } }
+                        _transactions.value = combined
+                    }.addOnFailureListener {
+                        _transactions.value = txs
+                    }
             }
     }
 

@@ -63,9 +63,7 @@ class FirestoreChatRepository(
                         chatId = doc.id
                     )
                 }
-                if (list.isNotEmpty()) {
-                    _conversations.value = list
-                }
+                _conversations.value = list
             }
     }
 
@@ -92,9 +90,7 @@ class FirestoreChatRepository(
                             timestamp = ts
                         )
                     }
-                    if (list.isNotEmpty()) {
-                        flow.value = list
-                    }
+                    flow.value = list
                 }
             messageListeners[articleId] = listener
         }
