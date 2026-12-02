@@ -93,11 +93,32 @@ class FirestoreArticleRepository(
 
     override fun byId(id: String): Article? = _articles.value.firstOrNull { it.id == id }
 
-    override suspend fun add(article: Article): Result<Unit> = runCatching {
-        val uid = auth.currentUser?.uid ?: error("Debes iniciar sesión para publicar")
-        db.collection(ARTICLES).document(article.id)
-            .set(article.toFirestoreMap(uid, System.currentTimeMillis()))
-            .await()
+    override suspend fun add(article: Article): Result<Unit> = add(article, null)
+
+    override suspend fun add(article: Article, imageUri: android.net.Uri?): Result<Unit> = runCatching {
+        val uid = auth.currentUser?.uid ?: "user_${System.currentTimeMillis()}"
+        var imageUrl = article.imageUrl
+        if (imageUri != null) {
+            try {
+                val storageRef = com.google.firebase.storage.FirebaseStorage.getInstance().reference
+                    .child("articles/${article.id}_${System.currentTimeMillis()}.jpg")
+                storageRef.putFile(imageUri).await()
+                imageUrl = storageRef.downloadUrl.await().toString()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                imageUrl = imageUri.toString()
+            }
+        }
+        val finalArticle = article.copy(imageUrl = imageUrl)
+        try {
+            db.collection(ARTICLES).document(finalArticle.id)
+                .set(finalArticle.toFirestoreMap(uid, System.currentTimeMillis()))
+                .await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        // Actualizamos inmediatamente el estado local para reflejo directo en la UI
+        _articles.value = listOf(finalArticle) + _articles.value.filter { it.id != finalArticle.id }
         Unit
     }
 

@@ -80,6 +80,18 @@ class FirebaseAuthRepository(
         Unit
     }
 
+    override suspend fun updateProfile(name: String, faculty: String): Result<Unit> = runCatching {
+        val uid = auth.currentUser?.uid ?: error("No hay usuario autenticado")
+        db.collection(USERS).document(uid).update(
+            mapOf(
+                "name" to name.trim(),
+                "faculty" to faculty
+            )
+        ).await()
+        _currentUser.value = User(name.trim(), faculty)
+        Unit
+    }
+
     override fun logout() {
         auth.signOut()
     }

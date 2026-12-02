@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** El articleId llega solo desde la ruta "detail/{articleId}" gracias a SavedStateHandle. */
 class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
@@ -24,4 +25,12 @@ class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), articleId in repo.favorites.value)
 
     fun toggleFavorite() = repo.toggleFavorite(articleId)
+
+    fun contactSeller(onSuccess: () -> Unit) {
+        val a = article.value ?: return
+        viewModelScope.launch {
+            ServiceLocator.transactions.createTransaction(a)
+            onSuccess()
+        }
+    }
 }

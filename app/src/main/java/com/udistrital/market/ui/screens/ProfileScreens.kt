@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -52,6 +53,46 @@ fun ProfileScreen(
     var tab by remember { mutableIntStateOf(0) }
     val shown = if (tab == 0) mine else favs
 
+    var isEditing by remember { mutableStateOf(false) }
+    var editName by remember { mutableStateOf(user.name) }
+    var editFaculty by remember { mutableStateOf(user.faculty) }
+
+    LaunchedEffect(user) {
+        editName = user.name
+        editFaculty = user.faculty
+    }
+
+    if (isEditing) {
+        AlertDialog(
+            onDismissRequest = { isEditing = false },
+            title = { Text(stringResource(R.string.edit_profile)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text(stringResource(R.string.full_name)) },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = editFaculty,
+                        onValueChange = { editFaculty = it },
+                        label = { Text(stringResource(R.string.faculty)) },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.updateProfile(editName, editFaculty) { isEditing = false }
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { isEditing = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize().background(Color.White),
@@ -62,6 +103,9 @@ fun ProfileScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    IconButton(onClick = { isEditing = true }) {
+                        Icon(Icons.Filled.Edit, stringResource(R.string.edit_profile), tint = Green)
+                    }
                     IconButton(onClick = onTransactions) {
                         Icon(Icons.Filled.ReceiptLong, stringResource(R.string.my_transactions), tint = Green)
                     }

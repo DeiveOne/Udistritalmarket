@@ -153,7 +153,7 @@ fun DetailScreen(
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().height(260.dp)) {
-                ArticleImage(a.category, Modifier.fillMaxSize())
+                ArticleImage(a.category, Modifier.fillMaxSize(), a.imageUrl)
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier.padding(12.dp).size(40.dp).background(Color.White.copy(alpha = 0.85f), CircleShape)
@@ -200,7 +200,7 @@ fun DetailScreen(
                 )
             }
             Button(
-                onClick = onContact,
+                onClick = { vm.contactSeller(onContact) },
                 modifier = Modifier.weight(1f).height(48.dp),
                 shape = RoundedCornerShape(12.dp)
             ) { Text(stringResource(R.string.contact_seller), fontWeight = FontWeight.SemiBold) }

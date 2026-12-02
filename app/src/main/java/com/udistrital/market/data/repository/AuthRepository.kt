@@ -10,5 +10,6 @@ interface AuthRepository {
     suspend fun login(email: String, password: String): Result<Unit>
     suspend fun register(name: String, email: String, faculty: String, password: String): Result<Unit>
     suspend fun sendPasswordReset(email: String): Result<Unit>
+    suspend fun updateProfile(name: String, faculty: String): Result<Unit> = Result.success(Unit)
     fun logout()
 }

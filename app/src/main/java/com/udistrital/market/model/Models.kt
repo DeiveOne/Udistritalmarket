@@ -44,7 +44,8 @@ data class Article(
     val rating: Double,
     val description: String,
     /** UID de Firebase del vendedor. Lo llena el repositorio al publicar. */
-    val sellerId: String = ""
+    val sellerId: String = "",
+    val imageUrl: String = ""
 )
 
 data class User(val name: String, val faculty: String)
@@ -54,17 +55,30 @@ data class ChatPreview(
     val name: String,
     val career: String,
     val lastMessage: String,
-    val time: String
+    val time: String,
+    val chatId: String = articleId
 )
 
-data class ChatMessage(val text: String, val mine: Boolean, val time: String)
+data class ChatMessage(
+    val text: String,
+    val mine: Boolean,
+    val time: String,
+    val id: String = "",
+    val senderId: String = "",
+    val timestamp: Long = System.currentTimeMillis()
+)
 
 data class Transaction(
     val title: String,
     val price: Int,
     val date: String,
     val status: TxStatus,
-    val category: ItemCategory
+    val category: ItemCategory,
+    val id: String = "",
+    val articleId: String = "",
+    val buyerId: String = "",
+    val sellerId: String = "",
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 data class AppNotification(val title: String, val body: String, val time: String)

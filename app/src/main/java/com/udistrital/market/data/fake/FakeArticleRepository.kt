@@ -18,8 +18,11 @@ class FakeArticleRepository : ArticleRepository {
 
     override fun byId(id: String): Article? = _articles.value.firstOrNull { it.id == id }
 
-    override suspend fun add(article: Article): Result<Unit> {
-        _articles.update { listOf(article) + it }
+    override suspend fun add(article: Article): Result<Unit> = add(article, null)
+
+    override suspend fun add(article: Article, imageUri: android.net.Uri?): Result<Unit> {
+        val finalArticle = if (imageUri != null) article.copy(imageUrl = imageUri.toString()) else article
+        _articles.update { listOf(finalArticle) + it }
         return Result.success(Unit)
     }
 

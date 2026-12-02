@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class ProfileViewModel : ViewModel() {
     private val repo = ServiceLocator.articles
@@ -27,6 +28,13 @@ class ProfileViewModel : ViewModel() {
         combine(repo.articles, repo.favorites) { list, fav -> list.filter { it.id in fav } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    fun updateProfile(name: String, faculty: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            ServiceLocator.auth.updateProfile(name, faculty)
+            onDone()
+        }
+    }
+
     private fun User?.orPlaceholder(): User =
-        if (this == null || name.isBlank()) User("?", this?.faculty.orEmpty()) else this
+        if (this == null || name.isBlank()) User("Estudiante UD", this?.faculty.orEmpty()) else this
 }

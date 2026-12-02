@@ -19,6 +19,7 @@ fun Article.toFirestoreMap(sellerId: String, createdAt: Long): Map<String, Any> 
     "sellerFaculty" to sellerFaculty,
     "rating" to rating,
     "description" to description,
+    "imageUrl" to imageUrl,
     "createdAt" to createdAt
 )
 
@@ -38,7 +39,8 @@ fun DocumentSnapshot.toArticle(): Article? {
         sellerFaculty = getString("sellerFaculty").orEmpty(),
         rating = getDouble("rating") ?: 0.0,
         description = getString("description").orEmpty(),
-        sellerId = getString("sellerId").orEmpty()
+        sellerId = getString("sellerId").orEmpty(),
+        imageUrl = getString("imageUrl").orEmpty()
     )
 }
 

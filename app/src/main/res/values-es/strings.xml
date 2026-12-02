@@ -81,4 +81,7 @@
     <string name="spanish">Español</string>
     <string name="english">English</string>
     <string name="logout">Cerrar sesión</string>
+    <string name="edit_profile">Editar perfil</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
 </resources>

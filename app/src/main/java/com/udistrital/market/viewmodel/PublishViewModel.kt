@@ -34,6 +34,8 @@ class PublishViewModel : ViewModel() {
         private set
     var subject by mutableStateOf("")
         private set
+    var imageUri by mutableStateOf<android.net.Uri?>(null)
+        private set
 
     var titleError by mutableStateOf<Int?>(null)
         private set
@@ -57,6 +59,7 @@ class PublishViewModel : ViewModel() {
     fun onDescriptionChange(v: String) { description = v; descriptionError = null }
     fun onFacultyChange(i: Int) { facultyIndex = i }
     fun onSubjectChange(v: String) { subject = v }
+    fun onImageSelected(uri: android.net.Uri?) { imageUri = uri }
 
     private fun validate(): Boolean {
         titleError = FormValidators.title(title)
@@ -88,7 +91,7 @@ class PublishViewModel : ViewModel() {
 
         viewModelScope.launch {
             isLoading = true
-            val result = ServiceLocator.articles.add(article)
+            val result = ServiceLocator.articles.add(article, imageUri)
             isLoading = false
             result
                 .onSuccess {
@@ -106,5 +109,6 @@ class PublishViewModel : ViewModel() {
         title = ""; price = ""; description = ""; subject = ""
         categoryIndex = 0; facultyIndex = 0
         dealType = DealType.SALE; condition = ItemCondition.USED
+        imageUri = null
     }
 }

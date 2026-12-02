@@ -15,6 +15,8 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,10 +38,12 @@ import com.udistrital.market.viewmodel.MessagesViewModel
 
 @Composable
 fun MessagesScreen(onChat: (String) -> Unit, vm: MessagesViewModel = viewModel()) {
+    val chats by vm.chats.collectAsState()
+
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.messages_title))
         LazyColumn {
-            items(vm.chats) { chat ->
+            items(chats) { chat ->
                 Row(
                     Modifier.fillMaxWidth().clickable { onChat(chat.articleId) }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -61,9 +65,11 @@ fun MessagesScreen(onChat: (String) -> Unit, vm: MessagesViewModel = viewModel()
 @Composable
 fun ChatScreen(articleId: String, onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
     val article = vm.article
+    val messages by vm.messages.collectAsState()
     val listState = rememberLazyListState()
-    LaunchedEffect(vm.messages.size) {
-        if (vm.messages.isNotEmpty()) listState.animateScrollToItem(vm.messages.lastIndex)
+
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F9F7))) {
@@ -73,7 +79,7 @@ fun ChatScreen(articleId: String, onBack: () -> Unit, vm: ChatViewModel = viewMo
                 Modifier.fillMaxWidth().background(Color(0xFFEFF1F3)).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ArticleImage(it.category, Modifier.size(36.dp).background(Color.White, RoundedCornerShape(6.dp)))
+                ArticleImage(it.category, Modifier.size(36.dp).background(Color.White, RoundedCornerShape(6.dp)), it.imageUrl)
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(it.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -87,7 +93,7 @@ fun ChatScreen(articleId: String, onBack: () -> Unit, vm: ChatViewModel = viewMo
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(vm.messages) { MessageBubble(it) }
+            items(messages) { MessageBubble(it) }
         }
         Row(
             Modifier.fillMaxWidth().background(Color.White).imePadding().padding(8.dp),

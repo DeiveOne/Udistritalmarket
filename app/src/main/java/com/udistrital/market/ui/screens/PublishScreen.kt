@@ -1,7 +1,10 @@
 package com.udistrital.market.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,7 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.udistrital.market.R
 import com.udistrital.market.model.DealType
 import com.udistrital.market.model.ItemCategory
@@ -39,6 +45,12 @@ fun PublishScreen(onPublished: () -> Unit, vm: PublishViewModel = viewModel()) {
     val deals = DealType.entries.map { stringResource(it.label) }
     val conditions = ItemCondition.entries.map { stringResource(it.label) }
 
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        vm.onImageSelected(uri)
+    }
+
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AppTopBar(stringResource(R.string.publish_title))
         Column(
@@ -47,13 +59,30 @@ fun PublishScreen(onPublished: () -> Unit, vm: PublishViewModel = viewModel()) {
         ) {
             Text(stringResource(R.string.photos), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(
-                    Modifier.size(72.dp).background(GreenLight, RoundedCornerShape(12.dp)),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Box(
+                    Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(GreenLight)
+                        .clickable { launcher.launch("image/*") },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.CameraAlt, null, tint = Green)
-                    Text(stringResource(R.string.add), fontSize = 11.sp, color = Green)
+                    if (vm.imageUri != null) {
+                        AsyncImage(
+                            model = vm.imageUri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Filled.CameraAlt, null, tint = Green)
+                            Text(stringResource(R.string.add), fontSize = 11.sp, color = Green)
+                        }
+                    }
                 }
                 repeat(2) {
                     Box(Modifier.size(72.dp).background(Color(0xFFEFF1F3), RoundedCornerShape(12.dp)))

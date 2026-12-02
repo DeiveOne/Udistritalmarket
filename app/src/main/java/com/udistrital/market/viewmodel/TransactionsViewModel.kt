@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.udistrital.market.data.MockData
+import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.Transaction
 import com.udistrital.market.model.TxStatus
 
@@ -13,7 +13,8 @@ class TransactionsViewModel : ViewModel() {
         private set
 
     val transactions: List<Transaction>
-        get() = MockData.transactions.filter { it.status == TxStatus.entries[selectedTab] }
+        get() = ServiceLocator.transactions.transactions.value
+            .filter { it.status == TxStatus.entries[selectedTab] }
 
     fun onTabChange(i: Int) { selectedTab = i }
 }

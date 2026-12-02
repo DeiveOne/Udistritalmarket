@@ -31,6 +31,7 @@ import com.udistrital.market.ui.theme.Gray
 import com.udistrital.market.ui.theme.Green
 import com.udistrital.market.ui.theme.GreenLight
 import com.udistrital.market.util.formatPrice
+import coil.compose.AsyncImage
 
 @Composable
 fun AppTopBar(
@@ -54,9 +55,24 @@ fun AppTopBar(
 }
 
 @Composable
-fun ArticleImage(category: ItemCategory, modifier: Modifier = Modifier) {
+fun ArticleImage(
+    category: ItemCategory,
+    modifier: Modifier = Modifier,
+    imageUrl: String = "",
+    imageUri: android.net.Uri? = null
+) {
     Box(modifier.background(GreenLight), contentAlignment = Alignment.Center) {
-        Icon(category.icon, null, tint = Green.copy(alpha = 0.6f), modifier = Modifier.size(48.dp))
+        val model = imageUri ?: if (imageUrl.isNotBlank()) imageUrl else null
+        if (model != null) {
+            coil.compose.AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(category.icon, null, tint = Green.copy(alpha = 0.6f), modifier = Modifier.size(48.dp))
+        }
     }
 }
 
@@ -104,7 +120,7 @@ fun ArticleCard(article: Article, onClick: () -> Unit, modifier: Modifier = Modi
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Box {
-            ArticleImage(article.category, Modifier.fillMaxWidth().height(100.dp))
+            ArticleImage(article.category, Modifier.fillMaxWidth().height(100.dp), article.imageUrl)
             Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Tag(article.faculty, Color(0xCC374151))
                 Tag(stringResource(article.dealType.label), Green)

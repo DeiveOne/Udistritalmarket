@@ -16,5 +16,6 @@ interface ArticleRepository {
 
     fun byId(id: String): Article?
     suspend fun add(article: Article): Result<Unit>
+    suspend fun add(article: Article, imageUri: android.net.Uri? = null): Result<Unit> = add(article)
     fun toggleFavorite(id: String)
 }
