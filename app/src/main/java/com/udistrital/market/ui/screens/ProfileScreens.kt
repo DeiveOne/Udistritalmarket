@@ -48,10 +48,23 @@ fun ProfileScreen(
     vm: ProfileViewModel = viewModel()
 ) {
     val user by vm.user.collectAsState()
-    val mine by vm.myArticles.collectAsState()
+    val active by vm.activeArticles.collectAsState()
+    val archived by vm.archivedArticles.collectAsState()
     val favs by vm.favoriteArticles.collectAsState()
+    val sales by vm.salesCount.collectAsState()
+    val rating by vm.userRating.collectAsState()
+
     var tab by remember { mutableIntStateOf(0) }
-    val shown = if (tab == 0) mine else favs
+    val shown = when (tab) {
+        0 -> active
+        1 -> archived
+        else -> favs
+    }
+    val emptyText = when (tab) {
+        0 -> stringResource(R.string.no_active_posts)
+        1 -> stringResource(R.string.no_archived_posts)
+        else -> stringResource(R.string.no_favorites)
+    }
 
     var isEditing by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf(user.name) }
@@ -119,22 +132,23 @@ fun ProfileScreen(
                 Text(user.faculty, color = Gray, fontSize = 13.sp)
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Stat(mine.size.toString(), stringResource(R.string.stat_active))
-                    Stat("12", stringResource(R.string.stat_sales))
-                    Stat("4.9", stringResource(R.string.stat_rating), star = true)
+                    Stat(active.size.toString(), stringResource(R.string.stat_active))
+                    Stat(sales.toString(), stringResource(R.string.stat_sales))
+                    Stat(rating, stringResource(R.string.stat_rating), star = true)
                 }
                 Spacer(Modifier.height(12.dp))
                 SegmentedControl(
                     listOf(
-                        stringResource(R.string.my_posts) + " (${mine.size})",
-                        stringResource(R.string.favorites)
+                        stringResource(R.string.tab_active_posts) + " (${active.size})",
+                        stringResource(R.string.tab_archived) + " (${archived.size})",
+                        stringResource(R.string.favorites) + " (${favs.size})"
                     ),
                     tab, { tab = it }
                 )
             }
         }
         if (shown.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(stringResource(R.string.no_favorites)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(emptyText) }
         }
         items(shown, key = { it.id }) { a ->
             Box(Modifier.padding(horizontal = 8.dp)) { ArticleCard(a, { onArticle(a.id) }) }

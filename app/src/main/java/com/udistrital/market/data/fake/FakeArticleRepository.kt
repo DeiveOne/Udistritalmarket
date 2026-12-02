@@ -26,6 +26,30 @@ class FakeArticleRepository : ArticleRepository {
         return Result.success(Unit)
     }
 
+    override suspend fun deleteArticle(id: String): Result<Unit> {
+        _articles.update { list -> list.filter { it.id != id } }
+        return Result.success(Unit)
+    }
+
+    override suspend fun updateArticleStatus(id: String, status: String): Result<Unit> {
+        _articles.update { list ->
+            list.map { if (it.id == id) it.copy(status = status) else it }
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun updateArticleDetails(
+        id: String,
+        title: String,
+        price: Int,
+        description: String
+    ): Result<Unit> {
+        _articles.update { list ->
+            list.map { if (it.id == id) it.copy(title = title, price = price, description = description) else it }
+        }
+        return Result.success(Unit)
+    }
+
     override fun toggleFavorite(id: String) {
         _favorites.update { if (id in it) it - id else it + id }
     }

@@ -148,7 +148,18 @@ fun ArticleCard(article: Article, onClick: () -> Unit, modifier: Modifier = Modi
             ArticleImage(article.category, Modifier.fillMaxWidth().height(100.dp), article.imageUrl)
             Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Tag(article.faculty, Color(0xCC374151))
-                Tag(stringResource(article.dealType.label), Green)
+                if (article.status != "ON_SALE") {
+                    val (statusLabel, statusBg) = when (article.status) {
+                        "SOLD" -> stringResource(R.string.status_sold) to Color(0xFFC62828)
+                        "PAUSED" -> stringResource(R.string.status_paused) to Color(0xFFD97706)
+                        "ARCHIVED" -> stringResource(R.string.status_archived) to Color(0xFF4B5563)
+                        "ON_LOAN" -> stringResource(R.string.status_on_loan) to Color(0xFF2563EB)
+                        else -> stringResource(article.dealType.label) to Green
+                    }
+                    Tag(statusLabel, statusBg)
+                } else {
+                    Tag(stringResource(article.dealType.label), Green)
+                }
             }
         }
         Column(Modifier.padding(10.dp)) {

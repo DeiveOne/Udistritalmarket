@@ -145,6 +145,7 @@ fun DetailScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showStatusMenu by remember { mutableStateOf(false) }
+    var pendingStatus by remember { mutableStateOf<String?>(null) }
 
     val a = article
     if (a == null) {
@@ -172,6 +173,36 @@ fun DetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    if (pendingStatus != null) {
+        val targetStatusName = when (pendingStatus) {
+            "ON_SALE" -> stringResource(R.string.status_on_sale)
+            "ON_LOAN" -> stringResource(R.string.status_on_loan)
+            "SOLD" -> stringResource(R.string.status_sold)
+            "PAUSED" -> stringResource(R.string.status_paused)
+            "ARCHIVED" -> stringResource(R.string.status_archived)
+            else -> pendingStatus.orEmpty()
+        }
+        val targetSpace = when (pendingStatus) {
+            "ON_SALE", "ON_LOAN" -> stringResource(R.string.space_active)
+            else -> stringResource(R.string.space_archived)
+        }
+        AlertDialog(
+            onDismissRequest = { pendingStatus = null },
+            title = { Text(stringResource(R.string.confirm_status_title)) },
+            text = { Text(stringResource(R.string.confirm_status_message, targetStatusName, targetSpace)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val status = pendingStatus ?: return@TextButton
+                    pendingStatus = null
+                    vm.confirmStatusChange(status)
+                }) { Text(stringResource(R.string.confirm_and_archive), color = Green) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingStatus = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -229,13 +260,14 @@ fun DetailScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tag(a.condition, Color(0xFFE3F5EA), Green)
                     Tag(stringResource(a.dealType.label), Color(0xFFEFF1F3), Color(0xFF374151))
-                    val statusLabel = when (a.status) {
-                        "ON_LOAN" -> stringResource(R.string.status_on_loan)
-                        "SOLD" -> stringResource(R.string.status_sold)
-                        "PAUSED" -> stringResource(R.string.status_paused)
-                        else -> stringResource(R.string.status_on_sale)
+                    val (statusLabel, statusColor) = when (a.status) {
+                        "ON_LOAN" -> stringResource(R.string.status_on_loan) to Color(0xFF1E40AF)
+                        "SOLD" -> stringResource(R.string.status_sold) to Color(0xFFC62828)
+                        "PAUSED" -> stringResource(R.string.status_paused) to Color(0xFFD97706)
+                        "ARCHIVED" -> stringResource(R.string.status_archived) to Color(0xFF4B5563)
+                        else -> stringResource(R.string.status_on_sale) to Color(0xFF1E40AF)
                     }
-                    Tag(statusLabel, Color(0xFFE0E9FF), Color(0xFF1E40AF))
+                    Tag(statusLabel, Color(0xFFE0E9FF), statusColor)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(a.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -283,19 +315,23 @@ fun DetailScreen(
                     ) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.status_on_sale)) },
-                            onClick = { vm.updateStatus("ON_SALE"); showStatusMenu = false }
+                            onClick = { pendingStatus = "ON_SALE"; showStatusMenu = false }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.status_on_loan)) },
-                            onClick = { vm.updateStatus("ON_LOAN"); showStatusMenu = false }
+                            onClick = { pendingStatus = "ON_LOAN"; showStatusMenu = false }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.status_sold)) },
-                            onClick = { vm.updateStatus("SOLD"); showStatusMenu = false }
+                            onClick = { pendingStatus = "SOLD"; showStatusMenu = false }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.status_paused)) },
-                            onClick = { vm.updateStatus("PAUSED"); showStatusMenu = false }
+                            onClick = { pendingStatus = "PAUSED"; showStatusMenu = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.status_archived)) },
+                            onClick = { pendingStatus = "ARCHIVED"; showStatusMenu = false }
                         )
                     }
                 }

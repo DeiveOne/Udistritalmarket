@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.udistrital.market.data.ServiceLocator
 import com.udistrital.market.model.Article
+import com.udistrital.market.model.TxStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -50,8 +51,17 @@ class DetailViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     }
 
     fun updateStatus(newStatus: String) {
+        confirmStatusChange(newStatus)
+    }
+
+    fun confirmStatusChange(newStatus: String, onDone: () -> Unit = {}) {
+        val a = article.value ?: return
         viewModelScope.launch {
             repo.updateArticleStatus(articleId, newStatus)
+            if (newStatus == "SOLD") {
+                ServiceLocator.transactions.createTransaction(a, TxStatus.SOLD)
+            }
+            onDone()
         }
     }
 
