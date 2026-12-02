@@ -70,6 +70,8 @@ class FirestoreChatRepository(
             }
     }
 
+    private val notifiedMessageIds = mutableSetOf<String>()
+
     override fun getMessages(articleId: String): StateFlow<List<ChatMessage>> {
         val flow = messageFlows.getOrPut(articleId) { MutableStateFlow(emptyList()) }
 
@@ -85,6 +87,19 @@ class FirestoreChatRepository(
                 }
                 if (snap == null) return@addSnapshotListener
                 val activeUid = auth.currentUser?.uid ?: "session_user"
+
+                snap.documentChanges.forEach { change ->
+                    if (change.type == com.google.firebase.firestore.DocumentChange.Type.ADDED) {
+                        val doc = change.document
+                        val senderId = doc.getString("senderId").orEmpty()
+                        val text = doc.getString("text").orEmpty()
+                        if (senderId != activeUid && senderId.isNotBlank() && doc.id !in notifiedMessageIds) {
+                            notifiedMessageIds.add(doc.id)
+                            ServiceLocator.notifications.pushText("Nuevo mensaje", text)
+                        }
+                    }
+                }
+
                 val list = snap.documents.mapNotNull { doc ->
                     val text = doc.getString("text") ?: return@mapNotNull null
                     val senderId = doc.getString("senderId").orEmpty()
